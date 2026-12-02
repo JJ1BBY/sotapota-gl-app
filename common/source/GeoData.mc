@@ -30,8 +30,14 @@ module GeoData {
         _textChunk = -1;
     }
 
+    // 1st mesh code (p * 100 + u), or -1 outside the range the codes can describe (south of the
+    // equator, west of 100E, east of 199E). Without this check, 40E 36N would give 5340 and be read
+    // as the Kanto tile.
     function tileCode(lat as Double, lon as Double) as Number {
-        return Math.floor(lat * 1.5d).toNumber() * 100 + Math.floor(lon).toNumber() - 100;
+        var p = Math.floor(lat * 1.5d).toNumber();
+        var u = Math.floor(lon).toNumber() - 100;
+        if (p < 0 || p > 99 || u < 0 || u > 99) { return -1; }
+        return p * 100 + u;
     }
 
     // n-th field of s split by sep ("" when missing)
@@ -187,6 +193,7 @@ module GeoData {
     // -> [label, distance m, bearing deg, extra] or null when nothing within MAX_RING tiles
     function nearest(kind as Number, lat as Double, lon as Double) as Array? {
         var code = tileCode(lat, lon);
+        if (code < 0) { return null; }
         var p0 = code / 100;
         var u0 = code % 100;
         var kx = Math.cos(Math.toRadians(lat)).toDouble();
@@ -201,6 +208,7 @@ module GeoData {
                     if (dp.abs() != r && du.abs() != r) { continue; }
                     var p = p0 + dp;
                     var u = u0 + du;
+                    if (p < 0 || p > 99 || u < 0 || u > 99) { continue; }
                     var bound = tileBound(lat, lon, kx, p, u);
                     if (best >= 0.0d && bound >= best) { continue; }
                     any = true;
