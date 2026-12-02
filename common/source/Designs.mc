@@ -358,8 +358,13 @@ module Screen {
             return;
         }
         var dist = shortDist(r[1] as Double);
-        var room = 146 - 36 - dc.getTextWidthInPixels(dist, Graphics.FONT_XTINY) - 6;
+        var room = 146 - 36 - dc.getTextWidthInPixels(dist, Graphics.FONT_XTINY) - 8;
         if (dc.getTextWidthInPixels(ref, Graphics.FONT_XTINY) > room) { ref = shortRef(ref); }
+        // a park far away ("JP-0150" with "163km"): drop the country prefix, it is always JP- here
+        if (!mountain && dc.getTextWidthInPixels(ref, Graphics.FONT_XTINY) > room) {
+            var dash = ref.find("-");
+            if (dash != null) { ref = ref.substring(dash + 1, ref.length()) as String; }
+        }
         dc.drawText(36, y, Graphics.FONT_XTINY, ref, Graphics.TEXT_JUSTIFY_LEFT);
         dc.drawText(146, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
         Draw.arrow(dc, 158, y + 9, 7, r[2] as Double);
