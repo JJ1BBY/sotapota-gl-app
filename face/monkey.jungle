@@ -1,0 +1,4 @@
+project.manifest = manifest.xml
+base.sourcePath = source;../common/source;../data/watch/source
+base.resourcePath = resources;../app/resources/drawables;../common/resources;../data/watch/resources
+base.excludeAnnotations = preview;designB;designC;certQ;certLine;certAlt;detail
