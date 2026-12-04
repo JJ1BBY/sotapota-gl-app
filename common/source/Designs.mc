@@ -203,9 +203,9 @@ module Screen {
     }
 
     (:detail)
-    // three dots on the left edge: summary, SOTA, POTA; the current one filled
+    // four dots on the left edge: summary, SOTA, POTA, log; the current one filled
     function pageDots(dc as Graphics.Dc, page as Number) as Void {
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < 4; i++) {
             if (i == page) { dc.fillCircle(4, 80 + i * 9, 3); } else { dc.drawCircle(4, 80 + i * 9, 3); }
         }
     }

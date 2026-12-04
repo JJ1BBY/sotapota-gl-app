@@ -5,6 +5,7 @@ import Toybox.Position;
 import Toybox.SensorHistory;
 import Toybox.System;
 import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -31,6 +32,7 @@ class GridView extends WatchUi.View {
     function initialize() {
         View.initialize();
         _page = initialPage();
+        VisitLog.restore();
     }
 
     function onShow() as Void {
@@ -103,6 +105,8 @@ class GridView extends WatchUi.View {
         var lat = _lat as Double;
         var lon = _lon as Double;
         refresh(lat, lon);
+        logVisits();
+        if (_page == 3) { drawLog(dc); return; }
         var m = worstCase({
             :grid => Grid.locator(lat, lon, 3), :quality => _quality,
             :jcc => _muni[0], :name => _muni[1], :border => _border,
@@ -119,14 +123,51 @@ class GridView extends WatchUi.View {
         }
     }
 
-    // --- pages: 0 summary, 1 nearest SOTA summit, 2 nearest POTA park ---
+    // --- visit log: only with a real GPS fix (not the last known position) ---
+    private function logVisits() as Void {
+        if (_last || _quality < Position.QUALITY_POOR) { return; }
+        // near a municipality boundary the answer may flip; wait until clear of it
+        if (!_border) { VisitLog.muni(_muni[0]); }
+        var az = Screen.azState(_sota, Env.altitude());
+        if (az != null && az[0] == true) { VisitLog.place(VisitLog.KIND_SOTA, (_sota as Array)[0] as String); }
+        var p = _pota;
+        if (p != null && (p[1] as Double) <= VisitLog.POTA_NEAR_M) { VisitLog.place(VisitLog.KIND_POTA, p[0] as String); }
+    }
+
+    // --- pages: 0 summary, 1 nearest SOTA summit, 2 nearest POTA park, 3 visit log ---
     private var _page as Number = 0;
     private var _nameKey as String = "";
     private var _name as String = "";
+    // log page: index of the newest entry shown, the index after the last one shown,
+    // and the starts of the earlier screens (to go back with UP)
+    private var _logTop as Number = 0;
+    private var _logEnd as Number = 0;
+    private var _logBack as Array<Number> = [];
 
     function turn(step as Number) as Void {
-        _page = (_page + step + 3) % 3;
+        if (_page == 3) {
+            if (step > 0 && _logEnd < VisitLog.count()) {
+                _logBack.add(_logTop);
+                _logTop = _logEnd;
+                WatchUi.requestUpdate();
+                return;
+            }
+            if (step < 0 && _logBack.size() > 0) {
+                _logTop = _logBack[_logBack.size() - 1];
+                _logBack = _logBack.slice(0, _logBack.size() - 1);
+                WatchUi.requestUpdate();
+                return;
+            }
+        }
+        _page = (_page + step + 4) % 4;
+        if (_page == 3) { resetLog(); }
         WatchUi.requestUpdate();
+    }
+
+    private function resetLog() as Void {
+        _logTop = 0;
+        _logEnd = 0;
+        _logBack = [];
     }
 
     // BACK: to the summary; from the summary let the system leave the app
@@ -135,6 +176,56 @@ class GridView extends WatchUi.View {
         _page = 0;
         WatchUi.requestUpdate();
         return true;
+    }
+
+    function onLogPage() as Boolean { return _page == 3; }
+
+    function clearLog() as Void {
+        VisitLog.clear();
+        resetLog();
+        WatchUi.requestUpdate();
+    }
+
+    // newest first; a date line whenever the day changes, then "HH:MM text"
+    const LOG_Y0 = 62;
+    const LOG_DY = 16;
+    const LOG_ROWS = 6;
+
+    private function drawLog(dc as Graphics.Dc) as Void {
+        var s = Screen.sub();
+        Screen.clock(dc, s[0], s[1]);
+        Screen.pageDots(dc, 3);
+        var n = VisitLog.count();
+        dc.drawText(12, 16, Graphics.FONT_XTINY, "LOG", Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(12, 34, Graphics.FONT_XTINY, n.toString() + (n == 1 ? " entry" : " entries"), Graphics.TEXT_JUSTIFY_LEFT);
+        if (n == 0) {
+            dc.drawText(88, 90, Graphics.FONT_SMALL, "no entries", Graphics.TEXT_JUSTIFY_CENTER);
+            _logEnd = 0;
+            return;
+        }
+        var row = 0;
+        var i = _logTop;
+        var day = "";
+        while (row < LOG_ROWS && i < n) {
+            var e = VisitLog.entry(i);
+            if (e == null) { break; }
+            var t = Gregorian.info(new Time.Moment(e[0] as Number), Time.FORMAT_SHORT);
+            var d = (t.month as Number).format("%02d") + "/" + (t.day as Number).format("%02d");
+            if (!d.equals(day)) {
+                if (row == LOG_ROWS - 1) { break; }    // a date line needs an entry below it
+                day = d;
+                dc.drawText(12, LOG_Y0 + row * LOG_DY, Graphics.FONT_XTINY, d, Graphics.TEXT_JUSTIFY_LEFT);
+                row++;
+            }
+            var text = e[2] as String;
+            if ((e[1] as Number) == VisitLog.KIND_SOTA) { text = Screen.shortRef(text); }
+            dc.drawText(20, LOG_Y0 + row * LOG_DY, Graphics.FONT_XTINY,
+                        t.hour.format("%d") + ":" + t.min.format("%02d") + " " + text, Graphics.TEXT_JUSTIFY_LEFT);
+            row++;
+            i++;
+        }
+        _logEnd = i;
+        if (_logEnd < n) { dc.drawText(166, 160, Graphics.FONT_XTINY, "more", Graphics.TEXT_JUSTIFY_RIGHT); }
     }
 
     // r = [ref, distance, bearing, extra, tile code, record index] from GeoData.nearest
