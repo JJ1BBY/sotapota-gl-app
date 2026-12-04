@@ -135,22 +135,45 @@ module Screen {
         var rest = code.length() > 2 ? code.substring(2, code.length()) as String : "";
         var xr = x + dc.getTextWidthInPixels(pre, f) + 1;
         var w = xr - x + dc.getTextWidthInPixels(rest, f);
-        if (border) {
-            dc.drawRoundedRectangle(x - 2, JCC_BAND_Y, w + 5, JCC_BAND_H, 4);
-            dc.drawRoundedRectangle(x - 1, JCC_BAND_Y + 1, w + 3, JCC_BAND_H - 2, 4);
-        } else {
-            dc.fillRoundedRectangle(x - 2, JCC_BAND_Y, w + 5, JCC_BAND_H, 4);
-            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        }
+        band(dc, x + JCC_BAND_L, x + w + JCC_BAND_R, JCC_BAND_Y, JCC_BAND_Y + JCC_BAND_H - 1, !border);
+        if (!border) { dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT); }
         dc.drawText(x, y, f, pre, Graphics.TEXT_JUSTIFY_LEFT);
         dc.drawText(x + 1, y, f, pre, Graphics.TEXT_JUSTIFY_LEFT);      // second pass: bold
         dc.drawText(xr, y, f, rest, Graphics.TEXT_JUSTIFY_LEFT);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     }
 
-    // the digits of FONT_NUMBER_MILD drawn at y cover y + 8 .. y + 32 on instinct2x
-    const JCC_BAND_Y = 70;
-    const JCC_BAND_H = 28;
+    // measured on instinct2x: FONT_NUMBER_MILD digits drawn at y cover rows y + 8 .. y + 30.
+    // Digits at 63 -> rows 71..93. The band covers rows 68..96: filled, 3 rows around the digits;
+    // as an outline (one line at 68 and 96), 2 free rows between the line and the digits.
+    const JCC_BAND_Y = 68;
+    const JCC_BAND_H = 29;
+    // band columns relative to the digits' x and x + width (measured: 2 free columns each side)
+    const JCC_BAND_L = -2;
+    const JCC_CODE_X = 42;
+    const JCC_BAND_R = 2;
+
+    // A band from column x0 to x1 and row y0 to y1 (inclusive) with corners cut by 2 px, filled or
+    // as a one-pixel outline. Drawn by hand: drawRoundedRectangle / fillRoundedRectangle on the
+    // instinct2x give different shapes (a broken top-right corner, a wider bottom-right).
+    function band(dc as Graphics.Dc, x0 as Number, x1 as Number, y0 as Number, y1 as Number, filled as Boolean) as Void {
+        if (filled) {
+            dc.fillRectangle(x0 + 2, y0, x1 - x0 - 3, 1);
+            dc.fillRectangle(x0 + 1, y0 + 1, x1 - x0 - 1, 1);
+            dc.fillRectangle(x0, y0 + 2, x1 - x0 + 1, y1 - y0 - 3);
+            dc.fillRectangle(x0 + 1, y1 - 1, x1 - x0 - 1, 1);
+            dc.fillRectangle(x0 + 2, y1, x1 - x0 - 3, 1);
+            return;
+        }
+        dc.drawLine(x0 + 2, y0, x1 - 1, y0);
+        dc.drawLine(x0 + 2, y1, x1 - 1, y1);
+        dc.drawLine(x0, y0 + 2, x0, y1 - 1);
+        dc.drawLine(x1, y0 + 2, x1, y1 - 1);
+        dc.drawPoint(x0 + 1, y0 + 1);
+        dc.drawPoint(x1 - 1, y0 + 1);
+        dc.drawPoint(x0 + 1, y1 - 1);
+        dc.drawPoint(x1 - 1, y1 - 1);
+    }
 
     (:certLine)
     function jccCode(dc as Graphics.Dc, x as Number, y as Number, code as String, border as Boolean, alt2 as String?) as Void {
@@ -320,45 +343,52 @@ module Screen {
         // subwindow: the time (the SOTA direction is already in the SOTA row)
         clock(dc, s[0], s[1]);
 
-        dc.fillRectangle(6, 67, 164, 2);
+        // one-pixel dots like the line under the name; they stop before the subwindow ring
+        Draw.dots(dc, 8, 110, 64);
         var c = code(m[:jcc] as String);
-        dc.drawText(12, 74, Graphics.FONT_XTINY, c[0], Graphics.TEXT_JUSTIFY_LEFT);
-        jccCode(dc, 48, 63, c[1], m[:border] as Boolean, m[:alt2] as String?);
+        // label, name and the altitude line share the left edge (x = 6); the band may run under the
+        // subwindow ring at its top-right corner, as the grid locator band does
+        dc.drawText(6, 72, Graphics.FONT_XTINY, c[0], Graphics.TEXT_JUSTIFY_LEFT);
+        jccCode(dc, JCC_CODE_X, 63, c[1], m[:border] as Boolean, m[:alt2] as String?);
         // prefecture in kanji: right of the code when it fits, otherwise at the end of the name line
         var pref = prefName(c[1]);
-        var nameW = 156;
+        var nameW = 162;
         if (pref != null) {
             var pf = prefFont();
             var pw = dc.getTextWidthInPixels(pref, pf);
-            var codeEnd = 48 + dc.getTextWidthInPixels(c[1], Graphics.FONT_NUMBER_MILD) + 4;   // band edge
+            var codeEnd = JCC_CODE_X + dc.getTextWidthInPixels(c[1], Graphics.FONT_NUMBER_MILD) + JCC_BAND_R + 2;
             if (codeEnd + 4 + pw <= 168) {
                 dc.drawText(168, 80, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
             } else {
-                dc.drawText(168, 96, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
-                nameW = 156 - pw - 6;
+                dc.drawText(168, 98, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
+                nameW = 162 - pw - 6;
             }
         }
-        dc.drawText(12, 92, Graphics.FONT_XTINY, fit(dc, m[:name] as String, Graphics.FONT_XTINY, nameW),
+        // FONT_XTINY drawn at y: ascenders from y + 5, descenders to y + 20.
+        // Name at 94 -> rows 99..116: 2 rows below the band and 2 above the dots at 119
+        dc.drawText(6, 94, Graphics.FONT_XTINY, fit(dc, m[:name] as String, Graphics.FONT_XTINY, nameW),
                     Graphics.TEXT_JUSTIFY_LEFT);
 
-        Draw.dots(dc, 8, 168, 113);
-        row(dc, 118, sota, true, azState(sota, m[:alt] as Number?));
-        row(dc, 138, m[:pota] as Array?, false, null);
+        // measured: the rows' content starts at y + 3 and ends at y + 19 (left); the AZ tag of the
+        // SOTA row covers y + 3 .. y + 22, so the rows are 21 apart to keep 2 rows free around it
+        Draw.dots(dc, 8, 168, 119);
+        row(dc, 119, sota, true, azState(sota, m[:alt] as Number?));
+        row(dc, 140, m[:pota] as Array?, false, null);
     }
 
     (:designA)
     function row(dc as Graphics.Dc, y as Number, r as Array?, mountain as Boolean, az as Array?) as Void {
-        if (mountain) { Draw.mountain(dc, 14, y + 3, 16); } else { Draw.tree(dc, 15, y + 1, 14); }
+        if (mountain) { Draw.mountain(dc, 14, y + 3, 16); } else { Draw.tree(dc, 16, y + 1, 14); }
         if (r == null) { return; }
         var ref = r[0] as String;
         if (az != null && az[0] == true) {
             // inside the activation zone: the tag replaces distance and arrow
             dc.drawText(36, y, Graphics.FONT_XTINY, ref, Graphics.TEXT_JUSTIFY_LEFT);
-            tag(dc, 166, y, "AZ");
+            tag(dc, 166, y + 1, "AZ");     // rows y + 3 .. y + 22: 2 rows below the dots
             return;
         }
         var dist = shortDist(r[1] as Double);
-        var room = 146 - 36 - dc.getTextWidthInPixels(dist, Graphics.FONT_XTINY) - 8;
+        var room = ROW_DIST_X - 36 - dc.getTextWidthInPixels(dist, Graphics.FONT_XTINY) - 5;
         if (dc.getTextWidthInPixels(ref, Graphics.FONT_XTINY) > room) { ref = shortRef(ref); }
         // a park far away ("JP-0150" with "163km"): drop the country prefix, it is always JP- here
         if (!mountain && dc.getTextWidthInPixels(ref, Graphics.FONT_XTINY) > room) {
@@ -366,18 +396,24 @@ module Screen {
             if (dash != null) { ref = ref.substring(dash + 1, ref.length()) as String; }
         }
         dc.drawText(36, y, Graphics.FONT_XTINY, ref, Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(146, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
-        Draw.arrow(dc, 158, y + 9, 7, r[2] as Double);
+        dc.drawText(ROW_DIST_X, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
+        Draw.arrow(dc, ROW_ARROW_X, y + 9, 7, r[2] as Double);
     }
+
+    // the screen's corner is cut: at the POTA row an arrow centred at 153 keeps 2 px from the edge
+    // whatever its direction (measured in the simulator); the distance ends 3 px left of the arrow
+    const ROW_ARROW_X = 153;
+    const ROW_DIST_X = 143;
 
     // altitude (m) on the left, sea-level pressure (hPa) and its 3-hour trend arrow on the right,
     // in the strip between the grid band and the divider (left of the subwindow)
     (:designA)
     function env(dc as Graphics.Dc, alt as Number?, hpa as Number?, trend as Number?) as Void {
-        dc.drawText(6, 43, Graphics.FONT_XTINY, alt == null ? "--m" : alt + "m", Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(96, 43, Graphics.FONT_XTINY, hpa == null ? "----" : hpa.toString(), Graphics.TEXT_JUSTIFY_RIGHT);
+        // measured: rows 47..61, 2 rows below the grid band (ends at row 44)
+        dc.drawText(6, 41, Graphics.FONT_XTINY, alt == null ? "--m" : alt + "m", Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(93, 41, Graphics.FONT_XTINY, hpa == null ? "----" : hpa.toString(), Graphics.TEXT_JUSTIFY_RIGHT);
         if (trend != null) {
-            Draw.trend(dc, 103, 56, trend);
+            Draw.trend(dc, 100, 54, trend);       // 3 px left of the subwindow ring
         }
     }
 
