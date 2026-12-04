@@ -77,7 +77,7 @@ SDK の場所や鍵の場所が違うときは `--sdk`、`--key` で指定する
 | JCC/JCG の対応表 | jl1nie/JCC-JCG-List | Apache License 2.0 |
 | 市区町村名のローマ字 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張していない |
 | SOTA の山頂の一覧 | Summits on the Air（sota.org.uk） | 一覧の再配布の条件は公開されていない。個人で使う範囲にとどめる |
-| POTA の公園の一覧 | Parks on the Air（parksontheair.com） | POTA から「今は使ってよい」と回答あり（2026-12）。ただし公開の API ができると、この一覧のファイルはなくなるかもしれない。CSV には無効な公園も入っている（このツールは有効な公園だけを使う） |
+| POTA の公園の一覧 | Parks on the Air（parksontheair.com） | POTA から「今は使ってよい」と回答あり（2026-12）。ただし公開の API ができると、この一覧のファイルはなくなるかもしれない。CSV には無効な公園も入っている（このツールは有効な公園だけを使う）。POTA Japan は商用利用を認めていない。非商用の利用は確認中（2026-12） |
 | 都道府県名のフォント | Noto Sans JP（`common/resources/fonts/`） | SIL Open Font License 1.1 |
 
 このアプリは SOTA、POTA の公式のアプリではなく、両団体とは関係がない。「Parks On The Air」は登録サービスマーク（「POTA」は商標ではない）。
