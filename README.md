@@ -76,7 +76,7 @@ SDK の場所や鍵の場所が違うときは `--sdk`、`--key` で指定する
 | 行政区域（市区町村の境界） | 国土数値情報（国土交通省） | CC BY 4.0 互換。「国土数値情報（行政区域データ）（国土交通省）を加工して作成」 |
 | JCC/JCG の対応表 | jl1nie/JCC-JCG-List | Apache License 2.0 |
 | 市区町村名のローマ字 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張していない |
-| SOTA の山頂の一覧 | Summits on the Air（sota.org.uk） | 一覧の再配布の条件は公開されていない。個人で使う範囲にとどめる |
+| SOTA の山頂の一覧 | Summits on the Air（sota.org.uk） | 一覧の再配布の条件は公開されていない。SOTA 日本支部から「無償で提供される場合はデータ利用、再配布に問題はございません」と回答あり（2026-12）。有償は対象外。SOTA 本部には問い合わせ中 |
 | POTA の公園の一覧 | Parks on the Air（parksontheair.com） | POTA から「今は使ってよい」と回答あり（2026-12）。ただし公開の API ができると、この一覧のファイルはなくなるかもしれない。CSV には無効な公園も入っている（このツールは有効な公園だけを使う）。POTA Japan は商用利用を認めていない。非商用の利用は確認中（2026-12） |
 | 都道府県名のフォント | Noto Sans JP（`common/resources/fonts/`） | SIL Open Font License 1.1 |
 
