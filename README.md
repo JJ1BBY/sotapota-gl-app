@@ -65,7 +65,7 @@ SDK の場所や鍵の場所が違うときは `--sdk`、`--key` で指定する
 時計を USB でつなぎ、`bin\app.prg` と `bin\face.prg` を時計の `GARMIN\APPS` にコピーする。
 
 - アプリ: GPS ボタン → アプリの一覧から「JA Ham Locator: SOTA POTA JCC Grid」。GPS または DOWN で SOTA、POTA の詳しい頁、記録の頁、UP で戻る、BACK でまとめの頁。記録の頁は、GPS で位置が取れている間に入った市区町村（JCC/JCG。番号が白い帯のときだけで、枠だけ＝境界の近くのときは記録しない）、SOTA の AZ（気圧高度で 25 m 以内の目安）、POTA の公園の点から 300 m 以内を、日時とともに新しい順に表示する（時計の中に最大 1000 件。MENU で全部消す）
-- ウォッチフェイス: 時計の画面で MENU（左の真ん中）を長押し → ウォッチフェイス → 「Grid Face」
+- ウォッチフェイス: 時計の画面で MENU（左の真ん中）を長押し → ウォッチフェイス → 「JA Ham Locator Face: SOTA POTA JCC Grid」
 
 ## データの出典と条件
 
