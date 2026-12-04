@@ -6,6 +6,7 @@ import Toybox.WatchUi;
 // Sends the unsent visit-log entries through the phone (Garmin Connect app) to the
 // receiver set in the properties logUrl / logToken (see tools/logsheet/README.md).
 // One chunk (up to 50 entries) per request; the receiver answers {"ok": true, "upTo": seq}.
+(:send)
 module LogSender {
     var status as String = "";
     var busy as Boolean = false;

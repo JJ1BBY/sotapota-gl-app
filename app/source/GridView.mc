@@ -186,6 +186,19 @@ class GridView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // second line of the log page: sending state, unsent count or the number of entries
+    (:send)
+    private function logStatus(n as Number) as String {
+        var u = VisitLog.unsent();
+        return !LogSender.status.equals("") ? LogSender.status
+             : u > 0 ? "unsent " + u.toString() : n.toString() + (n == 1 ? " entry" : " entries");
+    }
+
+    (:nosend)
+    private function logStatus(n as Number) as String {
+        return n.toString() + (n == 1 ? " entry" : " entries");
+    }
+
     // newest first; a date line whenever the day changes, then "HH:MM text"
     const LOG_Y0 = 62;
     const LOG_DY = 16;
@@ -197,9 +210,7 @@ class GridView extends WatchUi.View {
         Screen.pageDots(dc, 3);
         var n = VisitLog.count();
         dc.drawText(12, 16, Graphics.FONT_XTINY, "LOG", Graphics.TEXT_JUSTIFY_LEFT);
-        var u = VisitLog.unsent();
-        var line = !LogSender.status.equals("") ? LogSender.status
-                 : u > 0 ? "unsent " + u.toString() : n.toString() + (n == 1 ? " entry" : " entries");
+        var line = logStatus(n);
         dc.drawText(12, 34, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_LEFT);
         if (n == 0) {
             dc.drawText(88, 90, Graphics.FONT_SMALL, "no entries", Graphics.TEXT_JUSTIFY_CENTER);
