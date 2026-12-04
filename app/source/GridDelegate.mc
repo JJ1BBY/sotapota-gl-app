@@ -3,7 +3,7 @@ import Toybox.WatchUi;
 
 // Buttons: GPS or DOWN = next page (summary -> SOTA -> POTA), UP = previous page,
 // BACK = back to the summary (from the summary it leaves the app).
-// On the log page DOWN / UP scroll the log first; MENU (hold UP) asks to clear it.
+// On the log page DOWN / UP scroll the log first; MENU (hold UP) opens Send / Clear.
 class GridDelegate extends WatchUi.BehaviorDelegate {
     private var _view as GridView;
 
@@ -22,8 +22,29 @@ class GridDelegate extends WatchUi.BehaviorDelegate {
 
     function onMenu() as Boolean {
         if (!_view.onLogPage()) { return false; }
-        WatchUi.pushView(new WatchUi.Confirmation("Clear log?"), new ClearLogDelegate(_view), WatchUi.SLIDE_IMMEDIATE);
+        var menu = new WatchUi.Menu2({:title => "Log"});
+        menu.addItem(new WatchUi.MenuItem("Send", VisitLog.unsent().toString() + " unsent", :send, null));
+        menu.addItem(new WatchUi.MenuItem("Clear log", null, :clear, null));
+        WatchUi.pushView(menu, new LogMenuDelegate(_view), WatchUi.SLIDE_IMMEDIATE);
         return true;
+    }
+}
+
+class LogMenuDelegate extends WatchUi.Menu2InputDelegate {
+    private var _view as GridView;
+
+    function initialize(view as GridView) {
+        Menu2InputDelegate.initialize();
+        _view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        if (item.getId() == :send) {
+            LogSender.start();
+        } else {
+            WatchUi.pushView(new WatchUi.Confirmation("Clear log?"), new ClearLogDelegate(_view), WatchUi.SLIDE_IMMEDIATE);
+        }
     }
 }
 

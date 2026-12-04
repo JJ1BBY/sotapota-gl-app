@@ -41,3 +41,36 @@ function visitLogChunksAndCap(logger as Test.Logger) as Boolean {
     VisitLog.clear();
     return true;
 }
+
+(:test)
+function visitLogSending(logger as Test.Logger) as Boolean {
+    VisitLog.clear();
+    var base = VisitLog.endSeq();
+    VisitLog.markSent(base);
+    Test.assertEqualMessage(VisitLog.unsent(), 0, "nothing to send");
+    for (var i = 0; i < VisitLog.CHUNK + 3; i++) { VisitLog.muni("JCC " + i.toString()); }
+    Test.assertEqualMessage(VisitLog.unsent(), VisitLog.CHUNK + 3, "unsent");
+    var sent = 0;
+    var guard = 0;
+    var b = VisitLog.batch();
+    while (b != null && guard < 10) {
+        var es = b[1] as Array;
+        Test.assertEqualMessage((es[0] as Array)[0] as Number, b[0] as Number, "first seq of the batch");
+        sent += es.size();
+        VisitLog.markSent((b[0] as Number) + es.size());
+        b = VisitLog.batch();
+        guard++;
+    }
+    Test.assertEqualMessage(sent, VisitLog.CHUNK + 3, "all sent in batches");
+    Test.assertEqualMessage(VisitLog.unsent(), 0, "none left");
+    // clearing keeps the numbering: new entries get higher numbers than any sent one
+    var end = VisitLog.endSeq();
+    VisitLog.clear();
+    VisitLog.muni("JCC 999999");
+    var nb = VisitLog.batch() as Array;
+    Test.assert((nb[0] as Number) >= end);
+    Test.assertEqualMessage(VisitLog.unsent(), 1, "one new");
+    Test.assertEqualMessage(VisitLog.count(), 1, "count after clear");
+    VisitLog.clear();
+    return true;
+}

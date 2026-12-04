@@ -1,5 +1,6 @@
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Time;
 
 // Visit log kept on the watch (Application.Storage): when the wearer entered a JCC/JCG
@@ -73,16 +74,19 @@ module VisitLog {
         var now = Time.now().value();
         _last[kind] = text;
         _lastT[kind] = now;
+        var f = first();
         var n = next();
-        if (n == 0) { n = 1; Storage.setValue("L_next", 1); Storage.setValue("L_first", 0); }
         var no = n - 1;
-        if (_curNo != no) { _cur = chunk(no); _curNo = no; }
-        var c = _cur as Array;
-        if (c.size() >= CHUNK) {
+        var c = [];
+        if (n > f) {
+            if (_curNo != no) { _cur = chunk(no); _curNo = no; }
+            c = _cur as Array;
+        }
+        if (n <= f || c.size() >= CHUNK) {   // empty log, or the newest chunk is full
             no = n;
             c = [];
             Storage.setValue("L_next", n + 1);
-            if (n + 1 - first() > MAX_CHUNKS) { drop(); }
+            if (n + 1 - f > MAX_CHUNKS) { drop(); }
         }
         c.add([now, kind, text]);
         try {
@@ -125,13 +129,68 @@ module VisitLog {
         return j < 0 ? null : c[j] as Array;
     }
 
+    // Clearing keeps the numbering going (entries are numbered for sending; see seq), so a
+    // receiver that already has entries 0..k never mistakes new ones for old ones.
     function clear() as Void {
-        for (var n = first(); n < next(); n++) { Storage.deleteValue("L" + n.toString()); }
-        Storage.deleteValue("L_first");
-        Storage.deleteValue("L_next");
+        var n = next();
+        for (var i = first(); i < n; i++) { Storage.deleteValue("L" + i.toString()); }
+        Storage.setValue("L_first", n);
         _cur = null;
         _curNo = -1;
         _last = [null, null, null];
         _lastT = [0, 0, 0];
+    }
+
+    // --- sending: every entry has a number, seq = chunk number * CHUNK + position ---
+    // "L_sent" = the seq after the last one the receiver confirmed; "L_id" tells this log
+    // apart from an earlier one (after the app is reinstalled the numbering starts again).
+
+    function id() as String {
+        var v = Storage.getValue("L_id");
+        if (v == null) {
+            v = Time.now().value().format("%x") + (Math.rand() & 0xffff).format("%04x");
+            Storage.setValue("L_id", v);
+        }
+        return v as String;
+    }
+
+    function endSeq() as Number {
+        var n = next();
+        if (n <= first()) { return n * CHUNK; }
+        return (n - 1) * CHUNK + chunk(n - 1).size();
+    }
+
+    function sentSeq() as Number {
+        var v = Storage.getValue("L_sent");
+        var s = v == null ? 0 : v as Number;
+        var lo = first() * CHUNK;
+        return s < lo ? lo : s;
+    }
+
+    function unsent() as Number {
+        var u = endSeq() - sentSeq();
+        return u < 0 ? 0 : u;
+    }
+
+    // the next unsent entries, all from one chunk: [seq of the first, [[seq, time, kind, text], ...]]
+    function batch() as Array? {
+        var s = sentSeq();
+        if (s >= endSeq()) { return null; }
+        var no = s / CHUNK;
+        var c = chunk(no);
+        var out = [];
+        for (var i = s % CHUNK; i < c.size(); i++) {
+            var e = c[i] as Array;
+            out.add([no * CHUNK + i, e[0], e[1], e[2]]);
+        }
+        if (out.size() == 0) {                 // a chunk shorter than CHUNK: skip to the next
+            Storage.setValue("L_sent", (no + 1) * CHUNK);
+            return batch();
+        }
+        return [s, out];
+    }
+
+    function markSent(upTo as Number) as Void {
+        if (upTo > sentSeq()) { Storage.setValue("L_sent", upTo); }
     }
 }

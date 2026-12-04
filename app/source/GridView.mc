@@ -197,7 +197,10 @@ class GridView extends WatchUi.View {
         Screen.pageDots(dc, 3);
         var n = VisitLog.count();
         dc.drawText(12, 16, Graphics.FONT_XTINY, "LOG", Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(12, 34, Graphics.FONT_XTINY, n.toString() + (n == 1 ? " entry" : " entries"), Graphics.TEXT_JUSTIFY_LEFT);
+        var u = VisitLog.unsent();
+        var line = !LogSender.status.equals("") ? LogSender.status
+                 : u > 0 ? "unsent " + u.toString() : n.toString() + (n == 1 ? " entry" : " entries");
+        dc.drawText(12, 34, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_LEFT);
         if (n == 0) {
             dc.drawText(88, 90, Graphics.FONT_SMALL, "no entries", Graphics.TEXT_JUSTIFY_CENTER);
             _logEnd = 0;
@@ -225,7 +228,8 @@ class GridView extends WatchUi.View {
             i++;
         }
         _logEnd = i;
-        if (_logEnd < n) { dc.drawText(166, 160, Graphics.FONT_XTINY, "more", Graphics.TEXT_JUSTIFY_RIGHT); }
+        // more below: a small triangle under the page dots
+        if (_logEnd < n) { dc.fillPolygon([[0, 116], [8, 116], [4, 122]]); }
     }
 
     // r = [ref, distance, bearing, extra, tile code, record index] from GeoData.nearest
