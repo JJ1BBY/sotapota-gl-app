@@ -128,29 +128,29 @@ module Screen {
 
     (:certOutline)
     function jccCode(dc as Graphics.Dc, x as Number, y as Number, code as String, border as Boolean, alt2 as String?) as Void {
-        // the first two digits (JARL prefecture number) bold, the rest plain;
-        // near a boundary every digit is hollow (white strokes around, black inside)
+        // same sign as the grid locator: an inverted band when the municipality is certain,
+        // only an outline near a boundary. The first two digits (JARL prefecture number) bold.
         var f = Graphics.FONT_NUMBER_MILD;
         var pre = code.length() > 2 ? code.substring(0, 2) as String : code;
         var rest = code.length() > 2 ? code.substring(2, code.length()) as String : "";
         var xr = x + dc.getTextWidthInPixels(pre, f) + 1;
-        if (!border) {
-            dc.drawText(x, y, f, pre, Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(x + 1, y, f, pre, Graphics.TEXT_JUSTIFY_LEFT);      // second pass: bold
-            dc.drawText(xr, y, f, rest, Graphics.TEXT_JUSTIFY_LEFT);
-            return;
+        var w = xr - x + dc.getTextWidthInPixels(rest, f);
+        if (border) {
+            dc.drawRoundedRectangle(x - 2, JCC_BAND_Y, w + 5, JCC_BAND_H, 4);
+            dc.drawRoundedRectangle(x - 1, JCC_BAND_Y + 1, w + 3, JCC_BAND_H - 2, 4);
+        } else {
+            dc.fillRoundedRectangle(x - 2, JCC_BAND_Y, w + 5, JCC_BAND_H, 4);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         }
-        for (var dx = -1; dx <= 2; dx++) {
-            for (var dy = -1; dy <= 1; dy++) {
-                if (dx != 0 || dy != 0) { dc.drawText(x + dx, y + dy, f, pre, Graphics.TEXT_JUSTIFY_LEFT); }
-                if ((dx != 0 || dy != 0) && dx <= 1) { dc.drawText(xr + dx, y + dy, f, rest, Graphics.TEXT_JUSTIFY_LEFT); }
-            }
-        }
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, f, pre, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(x + 1, y, f, pre, Graphics.TEXT_JUSTIFY_LEFT);      // second pass: bold
         dc.drawText(xr, y, f, rest, Graphics.TEXT_JUSTIFY_LEFT);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     }
+
+    // the digits of FONT_NUMBER_MILD drawn at y cover y + 8 .. y + 32 on instinct2x
+    const JCC_BAND_Y = 70;
+    const JCC_BAND_H = 28;
 
     (:certLine)
     function jccCode(dc as Graphics.Dc, x as Number, y as Number, code as String, border as Boolean, alt2 as String?) as Void {
@@ -323,15 +323,15 @@ module Screen {
         dc.fillRectangle(6, 67, 164, 2);
         var c = code(m[:jcc] as String);
         dc.drawText(12, 74, Graphics.FONT_XTINY, c[0], Graphics.TEXT_JUSTIFY_LEFT);
-        jccCode(dc, 44, 68, c[1], m[:border] as Boolean, m[:alt2] as String?);
+        jccCode(dc, 48, 63, c[1], m[:border] as Boolean, m[:alt2] as String?);
         // prefecture in kanji: right of the code when it fits, otherwise at the end of the name line
         var pref = prefName(c[1]);
         var nameW = 156;
         if (pref != null) {
             var pf = prefFont();
             var pw = dc.getTextWidthInPixels(pref, pf);
-            var codeEnd = 44 + dc.getTextWidthInPixels(c[1], Graphics.FONT_NUMBER_MILD) + 2;
-            if (codeEnd + 6 + pw <= 168) {
+            var codeEnd = 48 + dc.getTextWidthInPixels(c[1], Graphics.FONT_NUMBER_MILD) + 4;   // band edge
+            if (codeEnd + 4 + pw <= 168) {
                 dc.drawText(168, 80, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
             } else {
                 dc.drawText(168, 96, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
