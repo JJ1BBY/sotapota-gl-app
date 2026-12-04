@@ -7,7 +7,7 @@ Steps:
      (build/tables/muni.bin, muniqt.bin; 10-30 minutes, needs NumPy; skipped when already built)
   2. tools/watchdata/build_watch.py           : watch resources in data/watch/ (with the official
                                                 SOTA and POTA lists)
-  3. monkeyc                                   : bin/app.prg (SOTA/POTA/GL App), bin/face.prg (watch face),
+  3. monkeyc                                   : bin/app.prg (JA Ham Locator: SOTA POTA JCC Grid), bin/face.prg (watch face),
                                                 signed with your own developer key
 Copy bin/app.prg and bin/face.prg to GARMIN/APPS on the watch.
 """
