@@ -18,8 +18,8 @@ module Screen {
         var s = sub();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         var sota = kind == GeoData.KIND_SOTA;
-        if (sota) { Draw.mountain(dc, 8, 20, 20); } else { Draw.tree(dc, 9, 16, 18); }
-        dc.drawText(34, 16, Graphics.FONT_XTINY, sota ? "SOTA" : "POTA", Graphics.TEXT_JUSTIFY_LEFT);
+        if (sota) { Draw.mountain(dc, 12, 20, 20); } else { Draw.tree(dc, 13, 16, 18); }   // clear of the cut corner
+        dc.drawText(38, 16, Graphics.FONT_XTINY, sota ? "SOTA" : "POTA", Graphics.TEXT_JUSTIFY_LEFT);
         pageDots(dc, page);
         if (r == null) {
             dc.drawText(88, 80, Graphics.FONT_SMALL, "none nearby", Graphics.TEXT_JUSTIFY_CENTER);
@@ -31,7 +31,8 @@ module Screen {
 
         // subwindow: arrow and distance, as on the summary
         Draw.arrow(dc, s[0], s[1] - 10, 13, r[2] as Double);
-        dc.drawText(s[0], s[1] + 1, Graphics.FONT_XTINY, GeoData.distText(r[1] as Double), Graphics.TEXT_JUSTIFY_CENTER);
+        // the short form ("44km", as on the summary): "44.3km" fills the 62 px window to its ring
+        dc.drawText(s[0], s[1] + 1, Graphics.FONT_XTINY, shortDist(r[1] as Double), Graphics.TEXT_JUSTIFY_CENTER);
 
         dc.fillRectangle(6, 67, 164, 2);
         var extra = r[3] as String;
@@ -63,9 +64,10 @@ module Screen {
         }
         var b = r[2] as Double;
         // bottom line: bearing on the left, the time on the right (distance is in the subwindow)
-        dc.drawText(20, 143, Graphics.FONT_XTINY, GeoData.compass(b) + " " + b.format("%d") + "°",
+        dc.drawText(26, 143, Graphics.FONT_XTINY, GeoData.compass(b) + " " + b.format("%d") + "°",
                     Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(156, 143, Graphics.FONT_XTINY, timeText(), Graphics.TEXT_JUSTIFY_RIGHT);
+        // measured: at rows 149..161 the cut corner leaves columns up to 153 visible
+        dc.drawText(150, 143, Graphics.FONT_XTINY, timeText(), Graphics.TEXT_JUSTIFY_RIGHT);
     }
 
     (:detail)
@@ -229,7 +231,7 @@ module Screen {
     // four dots on the left edge: summary, SOTA, POTA, log; the current one filled
     function pageDots(dc as Graphics.Dc, page as Number) as Void {
         for (var i = 0; i < 4; i++) {
-            if (i == page) { dc.fillCircle(4, 80 + i * 9, 3); } else { dc.drawCircle(4, 80 + i * 9, 3); }
+            if (i == page) { dc.fillCircle(6, 80 + i * 9, 3); } else { dc.drawCircle(6, 80 + i * 9, 3); }   // 3 px from the edge
         }
     }
 

@@ -201,7 +201,7 @@ class GridView extends WatchUi.View {
 
     // newest first; a date line whenever the day changes, then "HH:MM text"
     const LOG_Y0 = 62;
-    const LOG_DY = 16;
+    const LOG_DY = 15;   // capitals and digits only: rows y + 5 .. y + 16, so 3 free rows between lines; the 6th line ends above the cut corner
     const LOG_ROWS = 6;
 
     private function drawLog(dc as Graphics.Dc) as Void {
@@ -218,6 +218,7 @@ class GridView extends WatchUi.View {
             return;
         }
         var row = 0;
+        var extra = 0;      // 1 px more after each date line: its "/" reaches 1 row lower than digits
         var i = _logTop;
         var day = "";
         while (row < LOG_ROWS && i < n) {
@@ -228,19 +229,21 @@ class GridView extends WatchUi.View {
             if (!d.equals(day)) {
                 if (row == LOG_ROWS - 1) { break; }    // a date line needs an entry below it
                 day = d;
-                dc.drawText(12, LOG_Y0 + row * LOG_DY, Graphics.FONT_XTINY, d, Graphics.TEXT_JUSTIFY_LEFT);
+                dc.drawText(12, LOG_Y0 + row * LOG_DY + extra, Graphics.FONT_XTINY, d, Graphics.TEXT_JUSTIFY_LEFT);
                 row++;
+                extra++;
             }
             var text = e[2] as String;
             if ((e[1] as Number) == VisitLog.KIND_SOTA) { text = Screen.shortRef(text); }
-            dc.drawText(20, LOG_Y0 + row * LOG_DY, Graphics.FONT_XTINY,
+            // x 24: the bottom row reaches row 160, where the cut corner hides columns up to 21
+            dc.drawText(24, LOG_Y0 + row * LOG_DY + extra, Graphics.FONT_XTINY,
                         t.hour.format("%d") + ":" + t.min.format("%02d") + " " + text, Graphics.TEXT_JUSTIFY_LEFT);
             row++;
             i++;
         }
         _logEnd = i;
         // more below: a small triangle under the page dots
-        if (_logEnd < n) { dc.fillPolygon([[0, 116], [8, 116], [4, 122]]); }
+        if (_logEnd < n) { dc.fillPolygon([[3, 116], [9, 116], [6, 122]]); }
     }
 
     // r = [ref, distance, bearing, extra, tile code, record index] from GeoData.nearest
