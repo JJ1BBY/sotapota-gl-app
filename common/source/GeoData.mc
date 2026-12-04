@@ -257,6 +257,10 @@ module GeoData {
         // names of a few tiles: {"PPUU": [sota names ^-joined, pota names ^-joined]}
         var id = Tiles.names(code);
         if (id == null) { return ""; }
+        // the names resource is large: make room by dropping the lookup caches first
+        // (they are rebuilt on the next position change; the caller keeps the name)
+        releaseMuni();
+        _points = [];
         var d = WatchUi.loadResource(id) as Dictionary;
         var e = d[code.toString()] as Array<String>?;
         if (e == null || e.size() < 2) { return ""; }
