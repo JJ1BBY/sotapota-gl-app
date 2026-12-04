@@ -33,9 +33,9 @@ class GridFaceView extends WatchUi.WatchFace {
             // no position yet: a plain clock until one is known
             var s = Screen.sub();
             Screen.clock(dc, s[0], s[1]);
-            dc.drawText(88, 56, Graphics.FONT_NUMBER_HOT, Screen.timeText(), Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(88, 112, Graphics.FONT_XTINY, "no position yet", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(88, 130, Graphics.FONT_XTINY, "open Grid Locator", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(dc.getWidth() / 2, 56, Graphics.FONT_NUMBER_HOT, Screen.timeText(), Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(dc.getWidth() / 2, 112, Graphics.FONT_XTINY, "no position yet", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(dc.getWidth() / 2, 130, Graphics.FONT_XTINY, "open Grid Locator", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         var lat = fix[0] as Double;

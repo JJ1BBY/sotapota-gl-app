@@ -22,7 +22,7 @@ module Screen {
         dc.drawText(38, 16, Graphics.FONT_XTINY, sota ? "SOTA" : "POTA", Graphics.TEXT_JUSTIFY_LEFT);
         pageDots(dc, page);
         if (r == null) {
-            dc.drawText(88, 80, Graphics.FONT_SMALL, "none nearby", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(dc.getWidth() / 2, 80, Graphics.FONT_SMALL, "none nearby", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         var ref = r[0] as String;
@@ -30,35 +30,39 @@ module Screen {
                     Graphics.TEXT_JUSTIFY_LEFT);
 
         // subwindow: arrow and distance, as on the summary
-        Draw.arrow(dc, s[0], s[1] - 10, 13, r[2] as Double);
+        // the 52 px window (Instinct E 40mm): a smaller arrow and the distance 3 rows higher, where
+        // the ring leaves room for "163km"
+        var sm = s[2] < 30;
+        Draw.arrow(dc, s[0], s[1] - (sm ? 9 : 10), sm ? 10 : 13, r[2] as Double);
         // the short form ("44km", as on the summary): "44.3km" fills the 62 px window to its ring
-        dc.drawText(s[0], s[1] + 1, Graphics.FONT_XTINY, shortDist(r[1] as Double), Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(s[0], s[1] + (sm ? -2 : 1), Graphics.FONT_XTINY, shortDist(r[1] as Double), Graphics.TEXT_JUSTIFY_CENTER);
 
-        dc.fillRectangle(6, 67, 164, 2);
+        dc.fillRectangle(6, 67, dc.getWidth() - 12, 2);
         var extra = r[3] as String;
         var withExtra = sota && extra.length() > 0;
         // name: up to 2 lines (SOTA, with height and points below) or 3 lines (POTA)
         var lines = withExtra ? 2 : 3;
         var lh = 22;
-        var wrapped = wrap(dc, abbrev(name), Graphics.FONT_SMALL, 150, lines);
+        var w = dc.getWidth();
+        var wrapped = wrap(dc, abbrev(name), Graphics.FONT_SMALL, w - 26, lines);
         for (var i = 0; i < wrapped.size(); i++) {
-            dc.drawText(92, 70 + i * lh, Graphics.FONT_SMALL, wrapped[i], Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2 + 4, 70 + i * lh, Graphics.FONT_SMALL, wrapped[i], Graphics.TEXT_JUSTIFY_CENTER);
         }
         if (withExtra) {
             var az = azState(r, alt);
             var ey = 70 + 2 * lh + 2;
             if (az == null) {
-                dc.drawText(88, ey, Graphics.FONT_XTINY, extra, Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(w / 2, ey, Graphics.FONT_XTINY, extra, Graphics.TEXT_JUSTIFY_CENTER);
             } else {
                 // summit height and points on the left, activation zone on the right
                 dc.drawText(16, ey, Graphics.FONT_XTINY, extra, Graphics.TEXT_JUSTIFY_LEFT);
                 if (az[0] == true) {
-                    tag(dc, 160, ey, "IN AZ");
+                    tag(dc, w - 16, ey, "IN AZ");
                 } else {
                     // metres still to climb into the zone: up arrow and the number
                     var t = (az[1] as Number).toString() + "m";
-                    dc.drawText(162, ey, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_RIGHT);
-                    Draw.trend(dc, 162 - dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) - 8, ey + 12, 1);
+                    dc.drawText(w - 14, ey, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_RIGHT);
+                    Draw.trend(dc, w - 14 - dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) - 8, ey + 12, 1);
                 }
             }
         }
@@ -67,7 +71,8 @@ module Screen {
         dc.drawText(26, 143, Graphics.FONT_XTINY, GeoData.compass(b) + " " + b.format("%d") + "°",
                     Graphics.TEXT_JUSTIFY_LEFT);
         // measured: at rows 149..161 the cut corner leaves columns up to 153 visible
-        dc.drawText(150, 143, Graphics.FONT_XTINY, timeText(), Graphics.TEXT_JUSTIFY_RIGHT);
+        // on the 166 screen: rows 149..161 leave columns up to 147 (measured the same way)
+        dc.drawText(small(dc) ? 144 : 150, 143, Graphics.FONT_XTINY, timeText(), Graphics.TEXT_JUSTIFY_RIGHT);
     }
 
     (:detail)
@@ -219,6 +224,13 @@ module Screen {
             h = h % 12;
             if (h == 0) { h = 12; }
         }
+        if (sub()[2] < 30) {
+            // 52 px subwindow: "SAT 5" above the time would touch the ring; the time alone,
+            // centred (FONT_MEDIUM drawn at y covers rows y + 7 .. y + 22)
+            dc.drawText(cx, cy - 15, Graphics.FONT_MEDIUM, h.format("%d") + ":" + c.min.format("%02d"),
+                        Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
         var d = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
         var days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
         dc.drawText(cx, cy - 24, Graphics.FONT_XTINY, days[(d.day_of_week as Number) - 1] + " " + d.day,
@@ -276,11 +288,19 @@ module Screen {
     }
 
     function sub() as Array<Number> {
-        var s = WatchUi.getSubscreen();
+        // Instinct Crossover has no subwindow and no getSubscreen()
+        var s = (WatchUi has :getSubscreen) ? WatchUi.getSubscreen() : null;
         if (s == null) { return [144, 31, 31]; }
         return [(s.x as Number) + (s.width as Number) / 2, (s.y as Number) + (s.height as Number) / 2,
                 (s.width as Number) / 2];
     }
+
+    // Instinct E 40mm: a 166 x 166 screen (176 elsewhere) with a 52 px subwindow (62 elsewhere).
+    // The layout keeps the rows of the 176 screen; what sits at the right edge or in the bottom
+    // corners moves left by these amounts (measured against the device's screen outline).
+    function small(dc as Graphics.Dc) as Boolean { return dc.getWidth() < 170; }
+    // right edge for text that is right-aligned in the middle rows: 168 on 176, 158 on 166
+    function rightX(dc as Graphics.Dc) as Number { return dc.getWidth() - 8; }
 
     function code(jcc as String) as Array<String> {
         // "JCC 100101" -> ["JCC", "100101"]
@@ -354,16 +374,17 @@ module Screen {
         jccCode(dc, JCC_CODE_X, 63, c[1], m[:border] as Boolean, m[:alt2] as String?);
         // prefecture in kanji: right of the code when it fits, otherwise at the end of the name line
         var pref = prefName(c[1]);
-        var nameW = 162;
+        var right = rightX(dc);
+        var nameW = right - 6;
         if (pref != null) {
             var pf = prefFont();
             var pw = dc.getTextWidthInPixels(pref, pf);
             var codeEnd = JCC_CODE_X + dc.getTextWidthInPixels(c[1], Graphics.FONT_NUMBER_MILD) + JCC_BAND_R + 2;
-            if (codeEnd + 4 + pw <= 168) {
-                dc.drawText(168, 80, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
+            if (codeEnd + 4 + pw <= right) {
+                dc.drawText(right, 80, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
             } else {
-                dc.drawText(168, 98, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
-                nameW = 162 - pw - 6;
+                dc.drawText(right, 98, pf, pref, Graphics.TEXT_JUSTIFY_RIGHT);
+                nameW = right - 6 - pw - 6;
             }
         }
         // FONT_XTINY drawn at y: ascenders from y + 5, descenders to y + 20.
@@ -373,7 +394,7 @@ module Screen {
 
         // measured: the rows' content starts at y + 3 and ends at y + 19 (left); the AZ tag of the
         // SOTA row covers y + 3 .. y + 22, so the rows are 21 apart to keep 2 rows free around it
-        Draw.dots(dc, 8, 168, 119);
+        Draw.dots(dc, 8, right, 119);
         row(dc, 119, sota, true, azState(sota, m[:alt] as Number?));
         row(dc, 140, m[:pota] as Array?, false, null);
     }
@@ -386,11 +407,12 @@ module Screen {
         if (az != null && az[0] == true) {
             // inside the activation zone: the tag replaces distance and arrow
             dc.drawText(36, y, Graphics.FONT_XTINY, ref, Graphics.TEXT_JUSTIFY_LEFT);
-            tag(dc, 166, y + 1, "AZ");     // rows y + 3 .. y + 22: 2 rows below the dots
+            tag(dc, dc.getWidth() - 10 - rowCut(dc), y + 1, "AZ");     // rows y + 3 .. y + 22: 2 rows below the dots
             return;
         }
         var dist = shortDist(r[1] as Double);
-        var room = ROW_DIST_X - 36 - dc.getTextWidthInPixels(dist, Graphics.FONT_XTINY) - 5;
+        var dx = ROW_DIST_X - rowCut(dc);
+        var room = dx - 36 - dc.getTextWidthInPixels(dist, Graphics.FONT_XTINY) - 5;
         if (dc.getTextWidthInPixels(ref, Graphics.FONT_XTINY) > room) { ref = shortRef(ref); }
         // a park far away ("JP-0150" with "163km"): drop the country prefix, it is always JP- here
         if (!mountain && dc.getTextWidthInPixels(ref, Graphics.FONT_XTINY) > room) {
@@ -398,14 +420,17 @@ module Screen {
             if (dash != null) { ref = ref.substring(dash + 1, ref.length()) as String; }
         }
         dc.drawText(36, y, Graphics.FONT_XTINY, ref, Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(ROW_DIST_X, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
-        Draw.arrow(dc, ROW_ARROW_X, y + 9, 7, r[2] as Double);
+        dc.drawText(dx, y, Graphics.FONT_XTINY, dist, Graphics.TEXT_JUSTIFY_RIGHT);
+        Draw.arrow(dc, ROW_ARROW_X - rowCut(dc), y + 9, 7, r[2] as Double);
     }
 
     // the screen's corner is cut: at the POTA row an arrow centred at 153 keeps 2 px from the edge
     // whatever its direction (measured in the simulator); the distance ends 3 px left of the arrow
     const ROW_ARROW_X = 153;
     const ROW_DIST_X = 143;
+    // on the 166 screen the bottom corner is cut further in (row 150: column 157 instead of 163)
+    function rowCut(dc as Graphics.Dc) as Number { return small(dc) ? ROW_CUT_SMALL : 0; }
+    const ROW_CUT_SMALL = 8;
 
     // altitude (m) on the left, sea-level pressure (hPa) and its 3-hour trend arrow on the right,
     // in the strip between the grid band and the divider (left of the subwindow)

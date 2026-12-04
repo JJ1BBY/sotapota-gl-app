@@ -5,5 +5,5 @@
 # (the only difference: no Communications permission).
 project.manifest = manifest-store.xml
 base.sourcePath = source;../common/source;../data/watch/source
-base.excludeAnnotations = preview;designB;designC;worst;showsota;showpota;certQ;certLine;certAlt;send
+base.excludeAnnotations = preview;designB;designC;worst;showsota;showpota;certQ;certLine;certAlt;send;showlog
 base.resourcePath = resources;../common/resources;../data/watch/resources

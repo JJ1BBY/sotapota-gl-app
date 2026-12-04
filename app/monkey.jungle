@@ -1,4 +1,4 @@
 project.manifest = manifest.xml
 base.sourcePath = source;../common/source;../data/watch/source
-base.excludeAnnotations = preview;designB;designC;worst;showsota;showpota;certQ;certLine;certAlt;nosend
+base.excludeAnnotations = preview;designB;designC;worst;showsota;showpota;certQ;certLine;certAlt;nosend;showlog
 base.resourcePath = resources;../common/resources;../data/watch/resources

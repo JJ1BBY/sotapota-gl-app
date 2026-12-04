@@ -99,7 +99,7 @@ class GridView extends WatchUi.View {
         if (_lat == null || _lon == null) {
             var s = Screen.sub();
             Screen.clock(dc, s[0], s[1]);
-            dc.drawText(88, 78, Graphics.FONT_MEDIUM, "GPS wait", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(dc.getWidth() / 2, 78, Graphics.FONT_MEDIUM, "GPS wait", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         var lat = _lat as Double;
@@ -209,11 +209,12 @@ class GridView extends WatchUi.View {
         Screen.clock(dc, s[0], s[1]);
         Screen.pageDots(dc, 3);
         var n = VisitLog.count();
-        dc.drawText(12, 16, Graphics.FONT_XTINY, "LOG", Graphics.TEXT_JUSTIFY_LEFT);
+        // x 16: at x 12 the "L" touched the cut top-left corner (rows 21..32)
+        dc.drawText(16, 16, Graphics.FONT_XTINY, "LOG", Graphics.TEXT_JUSTIFY_LEFT);
         var line = logStatus(n);
-        dc.drawText(12, 34, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(16, 34, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_LEFT);
         if (n == 0) {
-            dc.drawText(88, 90, Graphics.FONT_SMALL, "no entries", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(dc.getWidth() / 2, 90, Graphics.FONT_SMALL, "no entries", Graphics.TEXT_JUSTIFY_CENTER);
             _logEnd = 0;
             return;
         }
@@ -294,10 +295,25 @@ class GridView extends WatchUi.View {
     (:nodetail)
     private function initialPage() as Number { return 0; }
 
+    // layout check of the log page: opens on it, with sample entries (JCC/JCG codes, the longest
+    // SOTA reference, POTA parks)
+    (:showlog)
+    private function initialPage() as Number {
+        // the same seven entries every time (other preview builds log the place they show)
+        VisitLog.clear();
+        var e = [[VisitLog.KIND_MUNI, "JCC 402108"], [VisitLog.KIND_SOTA, "JA8/TC-088"],
+                 [VisitLog.KIND_POTA, "JP-2038"], [VisitLog.KIND_MUNI, "JCC 100101"],
+                 [VisitLog.KIND_SOTA, "JA/KN-022"], [VisitLog.KIND_MUNI, "JCC 1002"],
+                 [VisitLog.KIND_POTA, "JP-0117"]];
+        for (var i = 0; i < e.size(); i++) { VisitLog.add(e[i][0] as Number, e[i][1] as String); }
+        return 3;
+    }
+
     (:noworst)
     private function worstCase(m as Dictionary) as Dictionary { return m; }
 
     private function drawSubscreen(dc as Graphics.Dc) as Void {
+        if (!(WatchUi has :getSubscreen)) { return; }
         var sub = WatchUi.getSubscreen();
         if (sub == null) { return; }
         var x = (sub.x as Number) + (sub.width as Number) / 2;
