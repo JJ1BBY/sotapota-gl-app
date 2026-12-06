@@ -1,10 +1,14 @@
-# JA Ham Locator: SOTA POTA JCC Grid (garmin-sotapota)
+# JA Ham Locator: SOTA POTA JCC Grid
 
-Garmin Instinct 2X Solar（`instinct2x`）向けの Connect IQ アプリとウォッチフェイス。
+Garmin Instinct 系（176×176 と 166×166 の白黒画面、右上に丸い小窓）向けの Connect IQ アプリとウォッチフェイス。
+対応機種：Instinct 2X Solar（`instinct2x`）、Instinct 2 / Solar / Dual Power / dēzl Edition（`instinct2`）、
+Instinct 3 Solar / Solar Tactical 45mm・50mm（`instinct3solar45mm`）、Instinct E 45mm（`instincte45mm`）、
+Instinct E 40mm（`instincte40mm`）、Descent G1 / G1 Solar（`descentg1`）。
+実機で確かめたのは Instinct 2X Solar だけ。ほかはシミュレーターで全画面を実測した。
 時計の GPS と気圧計から、オフラインで次を表示する。
 
 - グリッドロケーター（6 桁）、標高、海面気圧と 3 時間の傾向
-- JCC/JCG（県番号の 2 桁を太字）、都道府県名（漢字）、市区町村名。境界の近くは数字を白抜き
+- JCC/JCG（県番号の 2 桁を太字）、都道府県名（漢字）、市区町村名。境界の近くは枠だけの帯
 - 最寄りの SOTA 山頂と POTA 公園（参照番号、距離、方位）。詳しい頁で名前、標高、点数
 - SOTA の運用範囲（山頂から 25 m 以内）の目安（気圧高度と山頂の標高の比較）
 
@@ -19,7 +23,7 @@ Garmin Instinct 2X Solar（`instinct2x`）向けの Connect IQ アプリとウ�
 |---|---|
 | Python 3.10 以上と NumPy（`pip install numpy`） | https://www.python.org/ |
 | Java（Connect IQ SDK が使う） | 例: Eclipse Temurin 17 以上 |
-| Connect IQ SDK と Instinct 2X のデバイスのファイル | Garmin の SDK Manager（https://developer.garmin.com/connect-iq/sdk/）。Garmin のアカウントでサインインして、最新の SDK と「Instinct 2X Solar」を入れる |
+| Connect IQ SDK と時計のデバイスのファイル | Garmin の SDK Manager（https://developer.garmin.com/connect-iq/sdk/）。Garmin のアカウントでサインインして、最新の SDK と、使う時計（例：「Instinct 2X Solar」）を入れる |
 | 開発者の鍵（自分のもの） | 下のコマンドで作る。Git に入れない、なくさない |
 
 開発者の鍵の作り方（OpenSSL。Git for Windows にも入っている）:
