@@ -16,22 +16,15 @@ From the watch's GPS and barometer, fully offline, it shows:
 
 Screens (Instinct 2X Solar simulator; sample positions are the Imperial Palace and Mt Takao; the log shows 8 sample entries):
 
-<table>
-<tr>
-<th width="20%" align="center">Summary</th>
-<th width="20%" align="center">SOTA page</th>
-<th width="20%" align="center">POTA page</th>
-<th width="20%" align="center">Log page</th>
-<th width="20%" align="center">Watch face</th>
-</tr>
-<tr>
-<td width="20%" align="center"><img src="docs/images/app-summary.png" width="100%" alt="summary"></td>
-<td width="20%" align="center"><img src="docs/images/app-sota.png" width="100%" alt="SOTA"></td>
-<td width="20%" align="center"><img src="docs/images/app-pota.png" width="100%" alt="POTA"></td>
-<td width="20%" align="center"><img src="docs/images/app-log.png" width="100%" alt="log"></td>
-<td width="20%" align="center"><img src="docs/images/face.png" width="100%" alt="watch face"></td>
-</tr>
-</table>
+<p align="center">
+<img src="docs/images/app-summary.png" width="150" alt="summary">
+<img src="docs/images/app-sota.png" width="150" alt="SOTA">
+<img src="docs/images/app-pota.png" width="150" alt="POTA">
+<img src="docs/images/app-log.png" width="150" alt="log">
+<img src="docs/images/face.png" width="150" alt="watch face">
+</p>
+
+<p align="center">From the left: summary page, SOTA page, POTA page, log page, watch face</p>
 
 **This repository contains no location data.** The data (SOTA, POTA, municipal boundaries and more) is fetched by each user from the official sources, and the build steps below turn it into watch data.
 

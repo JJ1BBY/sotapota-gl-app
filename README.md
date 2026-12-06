@@ -16,22 +16,15 @@ Instinct E 40mm（`instincte40mm`）、Descent G1 / G1 Solar（`descentg1`）。
 
 画面（Instinct 2X Solar のシミュレーター。見本の位置は皇居と高尾山。記録は見本の 8 件）:
 
-<table>
-<tr>
-<th width="20%" align="center">まとめの頁</th>
-<th width="20%" align="center">SOTA の頁</th>
-<th width="20%" align="center">POTA の頁</th>
-<th width="20%" align="center">記録の頁</th>
-<th width="20%" align="center">ウォッチフェイス</th>
-</tr>
-<tr>
-<td width="20%" align="center"><img src="docs/images/app-summary.png" width="100%" alt="まとめ"></td>
-<td width="20%" align="center"><img src="docs/images/app-sota.png" width="100%" alt="SOTA"></td>
-<td width="20%" align="center"><img src="docs/images/app-pota.png" width="100%" alt="POTA"></td>
-<td width="20%" align="center"><img src="docs/images/app-log.png" width="100%" alt="記録"></td>
-<td width="20%" align="center"><img src="docs/images/face.png" width="100%" alt="ウォッチフェイス"></td>
-</tr>
-</table>
+<p align="center">
+<img src="docs/images/app-summary.png" width="150" alt="まとめ">
+<img src="docs/images/app-sota.png" width="150" alt="SOTA">
+<img src="docs/images/app-pota.png" width="150" alt="POTA">
+<img src="docs/images/app-log.png" width="150" alt="記録">
+<img src="docs/images/face.png" width="150" alt="ウォッチフェイス">
+</p>
+
+<p align="center">左から：まとめの頁、SOTA の頁、POTA の頁、記録の頁、ウォッチフェイス</p>
 
 **このリポジトリには、地点のデータは入っていない。** SOTA、POTA、市区町村の境界などのデータは、
 使う人が自分で公式の配布元から取得し、下の手順で時計用のデータを作ってビルドする。
