@@ -105,7 +105,7 @@ Then eject the watch safely from the PC and unplug the USB cable. The watch load
 
 The app uses 4 of the Instinct's 5 buttons. (On all 6 supported models, the device definitions in the simulator put them in the same places.)
 
-![Button positions](docs/images/buttons-en.png)
+![Button positions](docs/images/buttons2-en.png)
 
 (a schematic: the case shape differs a little from the real watch; the screen is a real simulator screen)
 
