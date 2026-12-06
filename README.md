@@ -16,9 +16,22 @@ Instinct E 40mm（`instincte40mm`）、Descent G1 / G1 Solar（`descentg1`）。
 
 画面（Instinct 2X Solar のシミュレーター。見本の位置は皇居と高尾山。記録は見本の 8 件）:
 
-| まとめの頁 | SOTA の頁 | POTA の頁 | 記録の頁 | ウォッチフェイス |
-|---|---|---|---|---|
-| ![まとめ](docs/images/app-summary.png) | ![SOTA](docs/images/app-sota.png) | ![POTA](docs/images/app-pota.png) | ![記録](docs/images/app-log.png) | ![ウォッチフェイス](docs/images/face.png) |
+<table>
+<tr>
+<th align="center">まとめの頁</th>
+<th align="center">SOTA の頁</th>
+<th align="center">POTA の頁</th>
+<th align="center">記録の頁</th>
+<th align="center">ウォッチフェイス</th>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/app-summary.png" width="160" alt="まとめ"></td>
+<td align="center"><img src="docs/images/app-sota.png" width="160" alt="SOTA"></td>
+<td align="center"><img src="docs/images/app-pota.png" width="160" alt="POTA"></td>
+<td align="center"><img src="docs/images/app-log.png" width="160" alt="記録"></td>
+<td align="center"><img src="docs/images/face.png" width="160" alt="ウォッチフェイス"></td>
+</tr>
+</table>
 
 **このリポジトリには、地点のデータは入っていない。** SOTA、POTA、市区町村の境界などのデータは、
 使う人が自分で公式の配布元から取得し、下の手順で時計用のデータを作ってビルドする。
