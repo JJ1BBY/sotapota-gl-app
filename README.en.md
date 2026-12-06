@@ -89,7 +89,14 @@ If your SDK or key is somewhere else, give `--sdk` and `--key`. To refresh the S
 
 ### 4. Put it on the watch
 
-Connect the watch by USB and copy `bin\app.prg` and `bin\face.prg` to `GARMIN\APPS` on the watch.
+The two built files are in `bin\` of this repository on your PC. Connect the watch by USB: it appears on the PC as a drive. Copy the two files into the `GARMIN\APPS` folder on that drive:
+
+| File on the PC | Place on the watch |
+|---|---|
+| `bin\app.prg` (the app) | `<watch drive>:\GARMIN\APPS\app.prg` |
+| `bin\face.prg` (the watch face) | `<watch drive>:\GARMIN\APPS\face.prg` |
+
+Then eject the watch safely from the PC and unplug the USB cable. The watch loads the files.
 
 - App: press the GPS button and pick "JA Ham Locator: SOTA POTA JCC Grid" from the app list. GPS or DOWN opens the SOTA page, then the POTA page, then the log page; UP goes back; BACK returns to the summary. The log page lists, newest first with date and time, the municipalities entered while a position was available (JCC/JCG, only when the code band is filled; an outline band, meaning near a boundary, is not logged), SOTA activation zones (a guide: within 25 m by barometric altitude) and POTA parks (within 300 m of the park's point). It holds up to 1000 entries on the watch; MENU clears them all
 - Watch face: on the watch, long-press MENU (left, middle) → Watch Face → "JA Ham Locator Face: SOTA POTA JCC Grid"
