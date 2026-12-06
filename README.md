@@ -1,5 +1,7 @@
 # JA Ham Locator: SOTA POTA JCC Grid
 
+日本語 | [English](README.en.md)
+
 Garmin Instinct 系（176×176 と 166×166 の白黒画面、右上に丸い小窓）向けの Connect IQ アプリとウォッチフェイス。
 対応機種：Instinct 2X Solar（`instinct2x`）、Instinct 2 / Solar / Dual Power / dēzl Edition（`instinct2`）、
 Instinct 3 Solar / Solar Tactical 45mm・50mm（`instinct3solar45mm`）、Instinct E 45mm（`instincte45mm`）、
@@ -115,7 +117,7 @@ SOTA の運用範囲の表示は目安で、正式な判断は SOTA のルール
 
 | フォルダ | 内容 |
 |---|---|
-| `app/` | ウォッチアプリ（3 頁） |
+| `app/` | ウォッチアプリ（4 頁） |
 | `face/` | ウォッチフェイス（アプリの 1 頁目と同じ構成。メモリーの上限 60 KB） |
 | `common/` | 共通: `Grid`、`GeoData`（JCC/JCG と最寄りの検索）、`Designs`（画面）、`Env`（標高、気圧）、`Draw` |
 | `tools/selfbuild/` | 自分でビルドするための取得とビルドのスクリプト |
