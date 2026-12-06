@@ -132,7 +132,7 @@ The app is built on the assumption that each user fetches the data below and use
 | Administrative areas (municipal boundaries) | National Land Numerical Information (MLIT, Japan) | CC BY 4.0 compatible. Credit: "Processed from National Land Numerical Information (Administrative Areas), MLIT" |
 | JCC/JCG table | jl1nie/JCC-JCG-List | Apache License 2.0 |
 | Romanised municipality names | Japan Post, postal code data | Japan Post does not claim copyright |
-| SOTA summit list | Summits on the Air (sota.org.uk) | No published terms for redistributing the list. SOTA Japan replied that redistribution and use of the data are fine when provided free of charge (December 2026); commercial use of the list is declined and paid use is not permitted. The SOTA Management Team has been asked and has not replied |
+| SOTA summit list | Summits on the Air (sota.org.uk) | No published terms for redistributing the list. SOTA Japan replied that redistribution and use of the data are fine when provided free of charge (December 2026); commercial use of the list is declined and paid use is not permitted |
 | POTA park list | Parks on the Air (parksontheair.com) | POTA replied that the file may be used for now (December 2026). When a public API appears, the file may go away. The CSV also lists inactive parks (this tool uses only active ones) |
 | Prefecture name font | Noto Sans JP (`common/resources/fonts/`) | SIL Open Font License 1.1 |
 
