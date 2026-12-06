@@ -12,6 +12,12 @@ Instinct E 40mm（`instincte40mm`）、Descent G1 / G1 Solar（`descentg1`）。
 - 最寄りの SOTA 山頂と POTA 公園（参照番号、距離、方位）。詳しい頁で名前、標高、点数
 - SOTA の運用範囲（山頂から 25 m 以内）の目安（気圧高度と山頂の標高の比較）
 
+画面（Instinct 2X Solar のシミュレーター。見本の位置は皇居と高尾山）:
+
+| まとめの頁 | SOTA の頁 | POTA の頁 | ウォッチフェイス |
+|---|---|---|---|
+| ![まとめ](docs/images/app-summary.png) | ![SOTA](docs/images/app-sota.png) | ![POTA](docs/images/app-pota.png) | ![ウォッチフェイス](docs/images/face.png) |
+
 **このリポジトリには、地点のデータは入っていない。** SOTA、POTA、市区町村の境界などのデータは、
 使う人が自分で公式の配布元から取得し、下の手順で時計用のデータを作ってビルドする。
 
