@@ -101,6 +101,29 @@ Then eject the watch safely from the PC and unplug the USB cable. The watch load
 - App: press the GPS button and pick "JA Ham Locator: SOTA POTA JCC Grid" from the app list. GPS or DOWN opens the SOTA page, then the POTA page, then the log page; UP goes back; BACK returns to the summary. The log page lists, newest first with date and time, the municipalities entered while a position was available (JCC/JCG, only when the code band is filled; an outline band, meaning near a boundary, is not logged), SOTA activation zones (a guide: within 25 m by barometric altitude) and POTA parks (within 300 m of the park's point). It holds up to 1000 entries on the watch; MENU clears them all
 - Watch face: on the watch, long-press MENU (left, middle) → Watch Face → "JA Ham Locator Face: SOTA POTA JCC Grid"
 
+### Where the buttons are
+
+The app uses 4 of the Instinct's 5 buttons. (On all 6 supported models, the device definitions in the simulator put them in the same places.)
+
+```
+   left side                    right side
+
+  [LIGHT]  ┌──────────┐  [GPS]    <- select / open
+           │          │
+  [UP]     │  screen  │
+  (hold    │          │
+  = MENU)  │          │  [BACK]   <- back
+  [DOWN]   └──────────┘
+```
+
+| Button | Place | What it does in the app |
+|---|---|---|
+| GPS | upper right | Picks the app from the app list. Inside the app: next page (SOTA, then POTA, then the log) |
+| BACK | lower right | Back to the summary page. On the summary page it leaves the app |
+| UP | left, middle | Previous page (on the log page it scrolls the log first). **Long-press = MENU**: on the log page, Send / Clear log (the store build asks to clear the log); on the watch screen, choosing the watch face |
+| DOWN | lower left | Next page (same as GPS; on the log page it scrolls the log first) |
+| LIGHT | upper left | Backlight. Not used by the app |
+
 ## Data sources and terms
 
 The app is built on the assumption that each user fetches the data below and uses it under the terms of its source.
