@@ -18,18 +18,18 @@ Instinct E 40mm（`instincte40mm`）、Descent G1 / G1 Solar（`descentg1`）。
 
 <table>
 <tr>
-<th align="center">まとめの頁</th>
-<th align="center">SOTA の頁</th>
-<th align="center">POTA の頁</th>
-<th align="center">記録の頁</th>
-<th align="center">ウォッチフェイス</th>
+<th width="20%" align="center">まとめの頁</th>
+<th width="20%" align="center">SOTA の頁</th>
+<th width="20%" align="center">POTA の頁</th>
+<th width="20%" align="center">記録の頁</th>
+<th width="20%" align="center">ウォッチフェイス</th>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/app-summary.png" width="160" alt="まとめ"></td>
-<td align="center"><img src="docs/images/app-sota.png" width="160" alt="SOTA"></td>
-<td align="center"><img src="docs/images/app-pota.png" width="160" alt="POTA"></td>
-<td align="center"><img src="docs/images/app-log.png" width="160" alt="記録"></td>
-<td align="center"><img src="docs/images/face.png" width="160" alt="ウォッチフェイス"></td>
+<td width="20%" align="center"><img src="docs/images/app-summary.png" width="100%" alt="まとめ"></td>
+<td width="20%" align="center"><img src="docs/images/app-sota.png" width="100%" alt="SOTA"></td>
+<td width="20%" align="center"><img src="docs/images/app-pota.png" width="100%" alt="POTA"></td>
+<td width="20%" align="center"><img src="docs/images/app-log.png" width="100%" alt="記録"></td>
+<td width="20%" align="center"><img src="docs/images/face.png" width="100%" alt="ウォッチフェイス"></td>
 </tr>
 </table>
 

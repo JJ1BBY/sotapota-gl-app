@@ -18,18 +18,18 @@ Screens (Instinct 2X Solar simulator; sample positions are the Imperial Palace a
 
 <table>
 <tr>
-<th align="center">Summary</th>
-<th align="center">SOTA page</th>
-<th align="center">POTA page</th>
-<th align="center">Log page</th>
-<th align="center">Watch face</th>
+<th width="20%" align="center">Summary</th>
+<th width="20%" align="center">SOTA page</th>
+<th width="20%" align="center">POTA page</th>
+<th width="20%" align="center">Log page</th>
+<th width="20%" align="center">Watch face</th>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/app-summary.png" width="160" alt="summary"></td>
-<td align="center"><img src="docs/images/app-sota.png" width="160" alt="SOTA"></td>
-<td align="center"><img src="docs/images/app-pota.png" width="160" alt="POTA"></td>
-<td align="center"><img src="docs/images/app-log.png" width="160" alt="log"></td>
-<td align="center"><img src="docs/images/face.png" width="160" alt="watch face"></td>
+<td width="20%" align="center"><img src="docs/images/app-summary.png" width="100%" alt="summary"></td>
+<td width="20%" align="center"><img src="docs/images/app-sota.png" width="100%" alt="SOTA"></td>
+<td width="20%" align="center"><img src="docs/images/app-pota.png" width="100%" alt="POTA"></td>
+<td width="20%" align="center"><img src="docs/images/app-log.png" width="100%" alt="log"></td>
+<td width="20%" align="center"><img src="docs/images/face.png" width="100%" alt="watch face"></td>
 </tr>
 </table>
 
