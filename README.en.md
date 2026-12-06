@@ -107,7 +107,7 @@ The app uses 4 of the Instinct's 5 buttons. (On all 6 supported models, the devi
 
 ![Button positions](docs/images/buttons-en.png)
 
-(a schematic; the real watch shape differs a little)
+(a schematic: the case shape differs a little from the real watch; the screen is a real simulator screen)
 
 | Button | Place | What it does in the app |
 |---|---|---|
