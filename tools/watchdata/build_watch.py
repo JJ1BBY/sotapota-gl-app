@@ -6,11 +6,16 @@ and the official SOTA and POTA lists.
 
 Output (not in Git; personal non-commercial use, see tools/geodata/notice.txt):
   <out>/resources/tiles.xml    per 1st mesh (PPUU = 1st mesh code) a string tPPUU =
-                               "<L1:6><L2:6>" + muni_b64 + sota_b64 + pota_b64; per 2 x 2 block GGHH a jsonData
-                               ngGGHH = {"PPUU": [sota names, pota names]} (^-joined; app only)
+                               "<L1:6><L2:6>" + muni_b64 + sota_b64 + pota_b64
   <out>/resources/tables.xml   <jsonData id="munis_N"> chunks of municipality text,
                                <jsonData id="sotaRegions"> SOTA association/region prefixes
-  <out>/source/Tiles.mc        Tiles.tile(code), Tiles.names(code) -> resource ids (or null)
+  <out>/source/Tiles.mc        Tiles.tile(code), Tiles.muniChunk(n) -> resource ids (or null)
+  <names>/resources/names.xml  (app only, the watch face has no names) per 2 x 2 block GGHH of 1st meshes
+                               a jsonData string ngGGHH = per tile with points "\nPPUU|" + sota names
+                               "^"-joined + "|" + pota names "^"-joined (record order); common pieces of
+                               text replaced by one character each (U+0100 + i), jsonData string
+                               nameTokens = the pieces, "|"-joined
+  <names>/source/Names.mc      Names.block(code) -> resource id (or null)
   <out>/report.txt             sizes and counts
 
 1st mesh: latitude band of 40' (p = floor(lat*1.5)), longitude band of 1 deg (u = floor(lon)-100).
@@ -18,7 +23,8 @@ Coordinates inside a tile: latq = floor((lat - p/1.5) * 1.5 * 65536), lonq = flo
 
 muni layer (little endian):
   u8 n, n x u16 municipality index (palette),
-  80 x u16 offset of each 3rd-mesh row (south to north) from the start of the run data,
+  80 x u16 offset of each 3rd-mesh row (south to north) from the start of the run data
+  (rows with the same runs share one copy),
   run data: per row, pairs (u8 value, u8 count) covering 80 columns (west to east);
   value = palette index, 0xFF = no municipality; count bits 0-6 = number of meshes (1..80),
   count bit 7 = these 1 km meshes contain a boundary.
@@ -194,6 +200,37 @@ def group_key(code: int) -> int:
     return (code // 200) * 100 + (code % 100) // 2
 
 
+TOKEN0 = 0x100     # first token character (U+0100); the watch fonts never need these
+MAX_TOKENS = 96
+
+
+def make_tokens(texts: list[str], limit: int = MAX_TOKENS) -> tuple[list[str], list[str]]:
+    """Replace common pieces of text (3 to 15 characters, no separators) by one character each,
+    greedily by bytes saved. Deterministic: ties go to the smaller string. -> (tokens, new texts)."""
+    import collections
+    tokens: list[str] = []
+    while len(tokens) < limit:
+        c: collections.Counter[str] = collections.Counter()
+        for t in texts:
+            for n in range(3, 16):
+                for i in range(len(t) - n + 1):
+                    piece = t[i:i + n]
+                    if "^" in piece or "|" in piece or max(piece) >= chr(TOKEN0):
+                        continue
+                    c[piece] += 1
+        if not c:
+            break
+        # UTF-8: the token character is 2 bytes; the table pays the piece once plus a separator
+        best = min(c, key=lambda k: (-((len(k) - 2) * c[k]), k))
+        texts2 = [t.replace(best, chr(TOKEN0 + len(tokens))) for t in texts]
+        gain = sum(len(a.encode()) - len(b.encode()) for a, b in zip(texts, texts2)) - len(best) - 1
+        if gain <= 0:
+            break
+        tokens.append(best)
+        texts = texts2
+    return tokens, texts
+
+
 def mesh1(lat: float, lon: float) -> int:
     return math.floor(lat * 1.5) * 100 + (math.floor(lon) - 100)
 
@@ -218,10 +255,13 @@ def main():
     ap.add_argument("--sota-csv", help="official SOTA summitslist.csv (instead of <tables>/sota.bin)")
     ap.add_argument("--pota-csv", help="official POTA all_parks_ext.csv (instead of <tables>/pota.bin)")
     ap.add_argument("--out", default=str(ROOT / "data" / "watch"))
+    ap.add_argument("--names-out", help="names for the app (default: <out>names, e.g. data/watchnames)")
     args = ap.parse_args()
     tables, out = Path(args.tables), Path(args.out)
-    (out / "resources").mkdir(parents=True, exist_ok=True)
-    (out / "source").mkdir(parents=True, exist_ok=True)
+    nout = Path(args.names_out) if args.names_out else out.with_name(out.name + "names")
+    for d in (out, nout):
+        (d / "resources").mkdir(parents=True, exist_ok=True)
+        (d / "source").mkdir(parents=True, exist_ok=True)
 
     jpost = Path(args.src) / "jpost" / "KEN_ALL_ROME.CSV" if args.src else JPOST
     munis = read_munis(tables / "muni.bin", jpost)
@@ -243,9 +283,9 @@ def main():
         assert len(pal) < NONE, (m1, len(pal))
         max_pal = max(max_pal, len(pal))
         pidx = {mi: i for i, mi in enumerate(pal)}
-        rows, offs = bytearray(), []
+        rows, offs, seen = bytearray(), [], {}
         for a in range(80):  # 3rd-mesh rows of the 1st mesh, south to north: q*10+r
-            offs.append(len(rows))
+            row = bytearray()
             prev, cnt = None, 0
             for bcol in range(80):
                 key = (a // 10 * 10 + bcol // 10) * 100 + (a % 10) * 10 + bcol % 10
@@ -255,9 +295,14 @@ def main():
                     cnt += 1
                 else:
                     if prev is not None:
-                        rows += bytes((prev[0], prev[1] | cnt))
+                        row += bytes((prev[0], prev[1] | cnt))
                     prev, cnt = val, 1
-            rows += bytes((prev[0], prev[1] | cnt))
+            row += bytes((prev[0], prev[1] | cnt))
+            key = bytes(row)
+            if key not in seen:          # an identical row (often sea or one municipality) is stored once
+                seen[key] = len(rows)
+                rows += row
+            offs.append(seen[key])
         head = struct.pack("<B", len(pal)) + b"".join(struct.pack("<H", mi) for mi in pal)
         head += b"".join(struct.pack("<H", o) for o in offs)
         tiles[m1][0] = head + bytes(rows)
@@ -284,11 +329,11 @@ def main():
 
     # One string resource per tile, tPPUU = "<L1:6><L2:6>" + muni_b64 + sota_b64 + pota_b64 (L1, L2 = lengths of
     # the first two parts): the watch reads parts by offset (find() fails on string resources there) and
-    # base64-decodes only the bytes it needs. Names (app only) are jsonData shared by a 2 x 2 block of tiles,
-    # ngGGHH = {"PPUU": [sota names, pota names]} (^-joined), GGHH = (p // 2) * 100 + u // 2.
-    # Few resources and a small lookup table: the table is code, and code counts against the face's 60 KB.
-    items, strs, raw = [], [], 0
-    ngroups = {}
+    # base64-decodes only the bytes it needs. Names (app only, in their own folder so the watch face does not
+    # carry them) are one plain string per 2 x 2 block (a dictionary costs far more memory than a string; one
+    # resource per tile would make the lookup switch, which is code and always in memory, 2.5 times longer).
+    strs, raw = [], 0
+    ntexts = {}
     for m1 in sorted(tiles):
         t = tiles[m1]
         raw += sum(len(x) for x in t)
@@ -299,12 +344,57 @@ def main():
         mb, sb, pb = b64(bytes(t[0])), b64(bytes(t[1])), b64(bytes(t[2]))
         strs.append(f'        <string id="t{m1}">{len(mb):06d}{len(sb):06d}{mb}{sb}{pb}</string>')
         if t[1] or t[2]:
-            ngroups.setdefault(group_key(m1), {})[str(m1)] = [nm[0].replace(NL, "^"), nm[1].replace(NL, "^")]
-    for gk in sorted(ngroups):
-        items.append(f'    <jsonData id="ng{gk}">{xml_escape(json.dumps(ngroups[gk]))}</jsonData>')
-    (out / "resources" / "tiles.xml").write_text("<resources>\n" + "\n".join(items) + "\n    <strings>\n"
+            ntexts[m1] = nm[0].replace(NL, "^") + "|" + nm[1].replace(NL, "^")
+    (out / "resources" / "tiles.xml").write_text("<resources>\n    <strings>\n"
                                                  + "\n".join(strs) + "\n    </strings>\n</resources>\n",
                                                  encoding="utf-8")
+
+    tcodes = sorted(ntexts)
+    plain = sum(len(ntexts[c].encode()) for c in tcodes)
+    # tokens only inside the names (never across the "\nPPUU|" heads the watch searches for)
+    tokens, tpacked = make_tokens([ntexts[c] for c in tcodes])
+    blocks: dict[int, str] = {}
+    for c, v in zip(tcodes, tpacked):                    # the watch's expansion gives back the original
+        x = "".join(tokens[ord(ch) - TOKEN0] if ord(ch) >= TOKEN0 else ch for ch in v)
+        assert x == ntexts[c] and NL not in v, c
+        blocks[group_key(c)] = blocks.get(group_key(c), "") + f"\n{c}|{v}"
+    ncodes = sorted(blocks)
+    packed = [blocks[c] for c in ncodes]
+    nx = [f'    <jsonData id="ng{c}">{xml_escape(json.dumps(v))}</jsonData>' for c, v in zip(ncodes, packed)]
+    nx.append(f'    <jsonData id="nameTokens">{xml_escape(json.dumps("|".join(tokens)))}</jsonData>')
+    (nout / "resources" / "names.xml").write_text("<resources>\n" + "\n".join(nx) + "\n</resources>\n",
+                                                  encoding="utf-8")
+    nm_mc = ["import Toybox.Lang;", "", "// Generated by tools/watchdata/build_watch.py. Do not edit.",
+             "module Names {", f"    const TOKEN0 = {TOKEN0};", "",
+             "    // 1st mesh code (PPUU) -> names of its 2 x 2 block, or null",
+             "    function block(code as Number) as ResourceId? {",
+             "        switch ((code / 200) * 100 + (code % 100) / 2) {"]
+    nm_mc += [f"            case {c}: return Rez.JsonData.ng{c};" for c in ncodes]
+    nm_mc += ["        }", "        return null;", "    }", "}", ""]
+    (nout / "source" / "Names.mc").write_text("\n".join(nm_mc), encoding="utf-8")
+
+    # unit test vectors for the app (GeoData.pointName must give back the original names)
+    t = ["import Toybox.Lang;", "import Toybox.Test;", "",
+         "// Generated by tools/watchdata/build_watch.py. Do not edit.",
+         "(:test)", "function namesMatchSource(logger as Test.Logger) as Boolean {", "    var ok = true;",
+         "    var s;"]
+    picks = []
+    for k, c in enumerate(tcodes):
+        for kind in (1, 2):
+            lst = ntexts[c].split("|")[kind - 1].split("^")
+            if lst == [""]:
+                continue
+            for idx in sorted({0, len(lst) - 1, (k * 7) % len(lst)}):
+                picks.append((kind, c, idx, lst[idx]))
+    picks = picks[::max(1, len(picks) // 60)]
+    picks.append(max(picks + [(1, c, i, n) for c in tcodes for i, n in enumerate(ntexts[c].split("|")[0].split("^"))],
+                     key=lambda q: (sum(1 for ch in q[3]), q[1])))
+    for kind, c, idx, want in picks:
+        assert '"' not in want and chr(92) not in want, want
+        t += [f"    s = GeoData.pointName({kind}, {c}, {idx});",
+              f'    if (!s.equals("{want}")) {{ logger.error("name {kind} {c} {idx}: " + s); ok = false; }}']
+    t += ["    return ok;", "}", ""]
+    (nout / "source" / "NamesTest.mc").write_text(NL.join(t), encoding="utf-8")
 
     tab = []
     for c in range(0, len(munis), CHUNK):
@@ -323,22 +413,18 @@ def main():
     for c in codes:
         mc.append(f"            case {c}: return Rez.Strings.t{c};")
     mc += ["        }", "        return null;", "    }", "",
-           "    // 1st mesh code -> names of its 2 x 2 block (jsonData {\"PPUU\": [sota, pota]}), or null",
-           "    function names(code as Number) as ResourceId? {",
-           "        switch ((code / 200) * 100 + (code % 100) / 2) {"]
-    for gk in sorted(ngroups):
-        mc.append(f"            case {gk}: return Rez.JsonData.ng{gk};")
-    mc += ["        }", "        return null;", "    }", "",
            "    function muniChunk(n as Number) as ResourceId? {", "        switch (n) {"]
     for n in range(nchunks):
         mc.append(f"            case {n}: return Rez.JsonData.munis_{n};")
     mc += ["        }", "        return null;", "    }", "}", ""]
     (out / "source" / "Tiles.mc").write_text("\n".join(mc), encoding="utf-8")
 
-    rep = [f"tiles {len(codes)}, raw bytes {raw}, base64 {sum(len(i) for i in items)}",
+    rep = [f"tiles {len(codes)}, raw bytes {raw}, tile strings {sum(len(i) for i in strs)} characters",
            f"municipalities {len(munis)} in {nchunks} chunks, max palette per tile {max_pal}",
            f"sota {len(sota)} points, {len(regions)} regions; pota {len(pota)} parks",
-           f"largest tile raw {max(sum(len(x) for x in t) for t in tiles.values())} bytes"]
+           f"largest tile raw {max(sum(len(x) for x in t) for t in tiles.values())} bytes",
+           f"names: {len(ntexts)} tiles in {len(ncodes)} blocks, {plain} bytes -> {sum(len(v.encode()) for v in tpacked)} bytes"
+           f" with {len(tokens)} tokens ({len('|'.join(tokens))} bytes)"]
     (out / "report.txt").write_text("\n".join(rep) + "\n", encoding="utf-8")
     print("\n".join(rep))
 

@@ -254,17 +254,39 @@ module GeoData {
     (:detail)
     // English name of record `index` of `kind` in tile `code` (loaded only when asked)
     function pointName(kind as Number, code as Number, index as Number) as String {
-        // names of a few tiles: {"PPUU": [sota names ^-joined, pota names ^-joined]}
-        var id = Tiles.names(code);
+        // names of a 2 x 2 block of tiles: per tile "\nPPUU|" + sota names ^-joined + "|" + pota names
+        // ^-joined (build_watch.py)
+        var id = Names.block(code);
         if (id == null) { return ""; }
-        // the names resource is large: make room by dropping the lookup caches first
+        // make room by dropping the lookup caches first
         // (they are rebuilt on the next position change; the caller keeps the name)
         releaseMuni();
         _points = [];
-        var d = WatchUi.loadResource(id) as Dictionary;
-        var e = d[code.toString()] as Array<String>?;
-        if (e == null || e.size() < 2) { return ""; }
-        return splitField(e[kind - 1], "^", index);
+        var s = WatchUi.loadResource(id) as String;
+        var k = s.find("\n" + code.toString() + "|");
+        if (k == null) { return ""; }
+        s = s.substring(k + 1, s.length()) as String;
+        var end = s.find("\n");
+        if (end != null) { s = s.substring(0, end) as String; }
+        return expandName(splitField(splitField(s, "|", kind), "^", index));
+    }
+
+    (:detail)
+    // common pieces of text are stored as one character each (U+0100 + i = piece i of nameTokens)
+    function expandName(s as String) as String {
+        var cs = s.toCharArray();
+        var packed = false;
+        for (var i = 0; i < cs.size(); i++) {
+            if (cs[i].toNumber() >= Names.TOKEN0) { packed = true; break; }
+        }
+        if (!packed) { return s; }
+        var tokens = WatchUi.loadResource(Rez.JsonData.nameTokens) as String;
+        var out = "";
+        for (var i = 0; i < cs.size(); i++) {
+            var n = cs[i].toNumber();
+            out += n >= Names.TOKEN0 ? splitField(tokens, "|", n - Names.TOKEN0) : cs[i].toString();
+        }
+        return out;
     }
 
     function region(i as Number) as String {

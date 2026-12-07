@@ -5,7 +5,7 @@
 Steps:
   1. tools/geodata/build_areas.py --no-towns : municipality tables from 国土数値情報 + JCC-JCG-List
      (build/tables/muni.bin, muniqt.bin; 10-30 minutes, needs NumPy; skipped when already built)
-  2. tools/watchdata/build_watch.py           : watch resources in data/watch/ (with the official
+  2. tools/watchdata/build_watch.py           : watch resources in data/watch/ and data/watchnames/ (app only; with the official
                                                 SOTA and POTA lists)
   3. monkeyc                                   : bin/app.prg (JA Ham Locator: SOTA POTA JCC Grid), bin/face.prg (watch face),
                                                 signed with your own developer key
