@@ -21,14 +21,20 @@ Output (not in Git; personal non-commercial use, see tools/geodata/notice.txt):
 1st mesh: latitude band of 40' (p = floor(lat*1.5)), longitude band of 1 deg (u = floor(lon)-100).
 Coordinates inside a tile: latq = floor((lat - p/1.5) * 1.5 * 65536), lonq = floor((lon - 100 - u) * 65536).
 
-muni layer (little endian):
+muni layer (version 2, little endian):
   u8 n, n x u16 municipality index (palette),
-  80 x u16 offset of each 3rd-mesh row (south to north) from the start of the run data
-  (rows with the same runs share one copy),
-  run data: per row, pairs (u8 value, u8 count) covering 80 columns (west to east);
-  value = palette index, 0xFF = no municipality; count bits 0-6 = number of meshes (1..80),
-  count bit 7 = these 1 km meshes contain a boundary.
-sota layer: records of 10 bytes: u16 latq, u16 lonq, u8 region index, u8 points, u16 number, i16 altitude m.
+  8 x u16 start of group g (rows 10g..10g+9, south to north) in the group data (identical groups are stored once),
+  group data: every group starts on a byte boundary; inside it bits are read MSB first, the end is padded with 0.
+  Cell symbol: 0 = no municipality, 1 = no municipality and a boundary in the 1 km mesh,
+  (v + 1) * 2 + b = palette entry v, b = boundary flag. sb = (2 * n + 1).bit_length() bits per symbol.
+  A group codes its 10 rows from the south; an array a[80] (all 0 at the start of the group) holds the row below:
+    bit 1 = the row equals a. bit 0 = commands until column c reaches 80 (L = Elias gamma, 1..80):
+      0 COPY L: next L cells equal a.   10 LEFT L: next L cells = left cell (not at c = 0).
+      110 NEXT L: s = a[j] for the first j > c with a[j] != a[c] (old values); next L cells = s.
+      111 NEW sym(sb bits) L: next L cells = sym.
+    The cells are rewritten in place, left to right (NEXT looks at old values right of c).
+sota layer: records of 8 bytes: u16 latq, u16 lonq, u16 altitude m (12 bits) | points << 12,
+  u16 number (10 bits) | region index << 10.
 pota layer: records of 6 bytes: u16 latq, u16 lonq, u16 number (JP-%04d).
 munis_N: municipality index i is entry i % 64 of chunk i / 64; entries separated by "\n":
   "<kind><code>|<name>" with kind C = JCC (4 or 6 digits for wards), G = JCG (5 digits), - = none.
@@ -247,6 +253,86 @@ def b64(b: bytes) -> str:
     return base64.b64encode(b).decode("ascii")
 
 
+def gamma(L: int) -> str:
+    """Elias gamma code of L >= 1 as a bit string."""
+    z = L.bit_length() - 1
+    return "0" * z + format(L, "b")
+
+
+def encode_row(new: list[int], a: list[int], sb: int) -> str:
+    """Cheapest command list (dynamic programming) for one row; ties: COPY, LEFT, NEXT, NEW, then the
+    smaller start column. a is the row below (south)."""
+    if new == a:
+        return "1"
+    inf = 1 << 30
+    cost = [inf] * 81
+    back: list = [None] * 81
+    cost[0] = 1                                   # the leading 0 bit
+    for c in range(80):
+        if cost[c] >= inf:
+            continue
+        opts = []
+        k = 0
+        while c + k < 80 and new[c + k] == a[c + k]:
+            k += 1
+        opts.append((0, "0", k, None))
+        if c > 0:
+            k = 0
+            while c + k < 80 and new[c + k] == new[c - 1]:
+                k += 1
+            opts.append((1, "10", k, None))
+        j = c + 1
+        while j < 80 and a[j] == a[c]:
+            j += 1
+        if j < 80:
+            sv = a[j]
+            k = 0
+            while c + k < 80 and new[c + k] == sv:
+                k += 1
+            opts.append((2, "110", k, None))
+        k = 0
+        while c + k < 80 and new[c + k] == new[c]:
+            k += 1
+        opts.append((3, "111" + format(new[c], "0%db" % sb), k, None))
+        for kind, pre, kmax, _ in opts:
+            for L in range(1, kmax + 1):
+                bits = cost[c] + len(pre) + len(gamma(L))
+                if bits < cost[c + L]:
+                    cost[c + L] = bits
+                    back[c + L] = (c, pre + gamma(L))
+    out = []
+    c = 80
+    while c > 0:
+        pc, code = back[c]
+        out.append(code)
+        c = pc
+    return "0" + "".join(reversed(out))
+
+
+def encode_muni(syms: list[list[int]], n: int) -> bytes:
+    """syms[row][col] (80 x 80, symbols as in the module docstring) -> muni layer bytes (without palette)."""
+    sb = (2 * n + 1).bit_length()
+    groups: list[bytes] = []
+    for g in range(8):
+        a = [0] * 80
+        bits = []
+        for r in range(10):
+            new = syms[g * 10 + r]
+            bits.append(encode_row(new, a, sb))
+            a = list(new)
+        s = "".join(bits)
+        s += "0" * (-len(s) % 8)
+        groups.append(int(s, 2).to_bytes(len(s) // 8, "big") if s else b"")
+    data, offs, seen = bytearray(), [], {}
+    for gb in groups:
+        if gb not in seen:
+            seen[gb] = len(data)
+            data += gb
+        offs.append(seen[gb])
+    assert all(o < 65536 for o in offs) and len(data) < 65536
+    return b"".join(struct.pack("<H", o) for o in offs) + bytes(data)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tables", default=str(ROOT / "build" / "tables"),
@@ -278,34 +364,25 @@ def main():
     tiles = collections.defaultdict(lambda: [b"", bytearray(), bytearray()])
     names = collections.defaultdict(lambda: [[], []])
     max_pal = 0
+    symgrid = {}
+    sota_rec = collections.defaultdict(list)
+    pota_rec = collections.defaultdict(list)
     for m1, cells in grid.items():
         pal = sorted({mi for mi, _ in cells.values() if mi is not None})
-        assert len(pal) < NONE, (m1, len(pal))
+        assert len(pal) < 255, (m1, len(pal))
         max_pal = max(max_pal, len(pal))
         pidx = {mi: i for i, mi in enumerate(pal)}
-        rows, offs, seen = bytearray(), [], {}
+        syms = []
         for a in range(80):  # 3rd-mesh rows of the 1st mesh, south to north: q*10+r
-            row = bytearray()
-            prev, cnt = None, 0
+            row = []
             for bcol in range(80):
                 key = (a // 10 * 10 + bcol // 10) * 100 + (a % 10) * 10 + bcol % 10
                 mi, bnd = cells.get(key, (None, False))
-                val = (NONE if mi is None else pidx[mi], 0x80 if bnd else 0)
-                if val == prev:
-                    cnt += 1
-                else:
-                    if prev is not None:
-                        row += bytes((prev[0], prev[1] | cnt))
-                    prev, cnt = val, 1
-            row += bytes((prev[0], prev[1] | cnt))
-            key = bytes(row)
-            if key not in seen:          # an identical row (often sea or one municipality) is stored once
-                seen[key] = len(rows)
-                rows += row
-            offs.append(seen[key])
+                row.append((0 if mi is None else (pidx[mi] + 1) * 2) + (1 if bnd else 0))
+            syms.append(row)
+        symgrid[m1] = syms
         head = struct.pack("<B", len(pal)) + b"".join(struct.pack("<H", mi) for mi in pal)
-        head += b"".join(struct.pack("<H", o) for o in offs)
-        tiles[m1][0] = head + bytes(rows)
+        tiles[m1][0] = head + encode_muni(syms, len(pal))
 
     today = datetime.date.today().strftime("%Y%m%d")
     sota = read_sota_csv(Path(args.sota_csv), today) if args.sota_csv else read_points(tables / "sota.bin")
@@ -316,7 +393,10 @@ def main():
         names[m1][0].append(name)
         la, lo = quant(lat, lon, m1)
         reg, num = ref.rsplit("-", 1)
-        tiles[m1][1] += struct.pack("<HHBBHh", la, lo, ridx[reg], min(ptsv, 255), int(num), alt)
+        assert 0 <= alt < 4096 and 0 <= ptsv < 16 and 0 <= int(num) < 1024 and 0 <= ridx[reg] < 64, ref
+        rec = (la, lo, alt | ptsv << 12, int(num) | ridx[reg] << 10)
+        sota_rec[m1].append(rec)
+        tiles[m1][1] += struct.pack("<HHHH", *rec)
 
     pota = read_pota_csv(Path(args.pota_csv)) if args.pota_csv else read_points(tables / "pota.bin")
     for ref, lat, lon, _, _, name in pota:
@@ -325,6 +405,7 @@ def main():
         m1 = mesh1(lat, lon)
         names[m1][1].append(name)
         la, lo = quant(lat, lon, m1)
+        pota_rec[m1].append((la, lo, int(m.group(1))))
         tiles[m1][2] += struct.pack("<HHH", la, lo, int(m.group(1)))
 
     # One string resource per tile, tPPUU = "<L1:6><L2:6>" + muni_b64 + sota_b64 + pota_b64 (L1, L2 = lengths of
@@ -345,6 +426,26 @@ def main():
         strs.append(f'        <string id="t{m1}">{len(mb):06d}{len(sb):06d}{mb}{sb}{pb}</string>')
         if t[1] or t[2]:
             ntexts[m1] = nm[0].replace(NL, "^") + "|" + nm[1].replace(NL, "^")
+    # read everything back from the strings that are written (the reader is the Python model of the watch code)
+    from watch_lookup import muni_grid, parse_tile   # noqa: E402 (watch_lookup imports this module)
+    cells_checked = recs_checked = 0
+    for line, m1 in zip(strs, sorted(tiles)):
+        t = line[line.index(">") + 1:line.rindex("<")]
+        mb, sb_, pb_ = parse_tile(t)
+        if symgrid.get(m1):
+            assert muni_grid(mb) == symgrid[m1], f"muni layer of tile {m1} differs"
+            cells_checked += 80 * 80
+        else:
+            assert mb == b"", m1
+        want = sota_rec[m1]
+        assert len(sb_) == 8 * len(want), m1
+        for i, rec in enumerate(want):
+            assert struct.unpack_from("<HHHH", sb_, 8 * i) == rec, (m1, i)
+        want = pota_rec[m1]
+        assert len(pb_) == 6 * len(want), m1
+        for i, rec in enumerate(want):
+            assert struct.unpack_from("<HHH", pb_, 6 * i) == rec, (m1, i)
+        recs_checked += len(sota_rec[m1]) + len(pota_rec[m1])
     (out / "resources" / "tiles.xml").write_text("<resources>\n    <strings>\n"
                                                  + "\n".join(strs) + "\n    </strings>\n</resources>\n",
                                                  encoding="utf-8")
@@ -420,6 +521,10 @@ def main():
     (out / "source" / "Tiles.mc").write_text("\n".join(mc), encoding="utf-8")
 
     rep = [f"tiles {len(codes)}, raw bytes {raw}, tile strings {sum(len(i) for i in strs)} characters",
+           f"layer bytes: muni {sum(len(t[0]) for t in tiles.values())}, sota {sum(len(t[1]) for t in tiles.values())},"
+           f" pota {sum(len(t[2]) for t in tiles.values())}; base64 characters: muni {sum(len(b64(bytes(t[0]))) for t in tiles.values())},"
+           f" sota {sum(len(b64(bytes(t[1]))) for t in tiles.values())}, pota {sum(len(b64(bytes(t[2]))) for t in tiles.values())}",
+           f"read back and equal: {cells_checked} muni cells ({cells_checked // 6400} tiles), {recs_checked} sota/pota records",
            f"municipalities {len(munis)} in {nchunks} chunks, max palette per tile {max_pal}",
            f"sota {len(sota)} points, {len(regions)} regions; pota {len(pota)} parks",
            f"largest tile raw {max(sum(len(x) for x in t) for t in tiles.values())} bytes",

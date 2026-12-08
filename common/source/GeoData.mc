@@ -22,10 +22,22 @@ module GeoData {
     var _textChunk as Number = -1;
     var _text as String? = null;
 
+    // decoded rows of the open group of the municipality layer (see muniAt): tile code, group, last
+    // decoded row of the group, the symbols of that row, the head of the layer
+    var _gCode as Number = -1;
+    var _gGroup as Number = -1;
+    var _gRow as Number = -1;
+    var _gSyms as Array<Number>? = null;
+    var _gHead as ByteArray? = null;
+
     // drop the cached municipality grid (the watch face keeps its memory low between lookups)
     function releaseMuni() as Void {
         _muni = null;
         _muniCode = -1;
+        _gCode = -1;
+        _gSyms = null;
+        _gHead = null;
+        _bits = []b;
         _text = null;
         _textChunk = -1;
     }
@@ -55,11 +67,6 @@ module GeoData {
 
     function u16(b as ByteArray, o as Number) as Number {
         return b[o] | (b[o + 1] << 8);
-    }
-
-    function i16(b as ByteArray, o as Number) as Number {
-        var v = u16(b, o);
-        return v >= 32768 ? v - 65536 : v;
     }
 
     function bytes(s as String) as ByteArray {
@@ -102,6 +109,92 @@ module GeoData {
         return b.slice(from, to);
     }
 
+    // bit reader over _bits (MSB first); _bp = bit position
+    var _bits as ByteArray = []b;
+    var _bp as Number = 0;
+
+    // next n bits (n <= 16) as a number
+    function getBits(n as Number) as Number {
+        var v = 0;
+        var p = _bp;
+        while (n > 0) {
+            var avail = 8 - (p & 7);
+            var take = n < avail ? n : avail;
+            v = (v << take) | ((_bits[p >> 3] >> (avail - take)) & ((1 << take) - 1));
+            p += take;
+            n -= take;
+        }
+        _bp = p;
+        return v;
+    }
+
+    // next bit
+    function bit() as Number {
+        var p = _bp;
+        _bp = p + 1;
+        return (_bits[p >> 3] >> (7 - (p & 7))) & 1;
+    }
+
+    // Elias gamma code: z zeros, then z + 1 bits (the first is 1)
+    function gamma() as Number {
+        var z = 0;
+        while (z < 8 && bit() == 0) { z++; }
+        return z == 0 ? 1 : (1 << z) | getBits(z);
+    }
+
+    // bits per symbol of a muni layer with n palette entries: (2 * n + 1).bit_length()
+    function symBits(n as Number) as Number {
+        var v = 2 * n + 1;
+        var b = 0;
+        while (v > 0) { b++; v = v >> 1; }
+        return b;
+    }
+
+    // Opens group g (rows 10g .. 10g + 9) of the muni layer in characters [a0, a1) of the tile string m:
+    // loads its bits into _bits and returns the head of the layer (n, palette, 8 group starts).
+    function openGroup(m as String, a0 as Number, a1 as Number, g as Number) as ByteArray {
+        _gCode = -1;                                      // the cached rows no longer match _bits
+        var n = slice(m, a0, a1, 0, 1)[0];
+        var hl = 1 + 2 * n + 16;
+        var hd = slice(m, a0, a1, 0, hl);
+        var gs = u16(hd, 1 + 2 * n + 2 * g);
+        var ge = (a1 - a0) / 4 * 3 - hl;                  // end of the data (padding included)
+        for (var k = 0; k < 8; k++) {
+            var o = u16(hd, 1 + 2 * n + 2 * k);
+            if (o > gs && o < ge) { ge = o; }
+        }
+        _bits = slice(m, a0, a1, hl + gs, ge - gs);
+        _bp = 0;
+        return hd;
+    }
+
+    // Decodes the next row of the open group into a (80 symbols, the row below on entry):
+    // 1 = same row; else commands 0 COPY L, 10 LEFT L, 110 NEXT L, 111 NEW sym L (sb = bits per symbol)
+    function nextRow(a as Array<Number>, sb as Number) as Void {
+        if (bit() == 1) { return; }
+        var c = 0;
+        while (c < 80) {
+            if (bit() == 0) {
+                c += gamma();
+                continue;
+            }
+            var s;
+            if (bit() == 0) {
+                s = a[c - 1];
+            } else if (bit() == 0) {
+                var j = c + 1;
+                while (j < 80 && a[j] == a[c]) { j++; }
+                s = j < 80 ? a[j] : 0;
+            } else {
+                s = getBits(sb);
+            }
+            var e = c + gamma();
+            if (e > 80) { e = 80; }
+            for (var i = c; i < e; i++) { a[i] = s; }
+            c = e;
+        }
+    }
+
     // -> [municipality index or -1, near a boundary (Boolean)]
     function muniAt(lat as Double, lon as Double) as Array {
         var code = tileCode(lat, lon);
@@ -119,21 +212,29 @@ module GeoData {
         var u = code % 100;
         var row = Math.floor(lat * 120.0d).toNumber() - p * 80;
         var col = Math.floor((lon - 100.0d) * 80.0d).toNumber() - u * 80;
-        var n = slice(m, a0, a1, 0, 1)[0];
-        var runs = 1 + 2 * n + 160;
-        var o = runs + u16(slice(m, a0, a1, 1 + 2 * n + 2 * row, 2), 0);
-        var r = slice(m, a0, a1, o, 160);                 // one row: at most 80 (value, count) pairs
-        var c = 0;
-        for (var i = 0; i + 1 < r.size(); i += 2) {
-            var v = r[i];
-            var cnt = r[i + 1];
-            c += cnt & 0x7F;
-            if (col < c) {
-                if (v == 0xFF) { return [-1, false]; }
-                return [u16(slice(m, a0, a1, 1 + 2 * v, 2), 0), (cnt & 0x80) != 0];
+        var g = row / 10;
+        var r = row % 10;
+        if (code != _gCode || g != _gGroup || r < _gRow || _gSyms == null || _gHead == null) {
+            _gHead = openGroup(m, a0, a1, g);
+            var z = new Array<Number>[80];
+            for (var i = 0; i < 80; i++) { z[i] = 0; }
+            _gSyms = z;
+            _gRow = -1;
+            _gGroup = g;
+            _gCode = code;
+        }
+        var hd = _gHead as ByteArray;
+        var a = _gSyms as Array<Number>;
+        if (_gRow < r) {                                  // go on from the last decoded row of the group
+            var sb = symBits(hd[0]);
+            while (_gRow < r) {
+                nextRow(a, sb);
+                _gRow++;
             }
         }
-        return [-1, false];
+        var sym = a[col];
+        if (sym < 2) { return [-1, false]; }
+        return [u16(hd, 1 + 2 * (sym / 2 - 1)), (sym & 1) != 0];
     }
 
     // municipality text "C100107|Chiyoda" split -> [code text "JCC 100107", name]
@@ -200,7 +301,7 @@ module GeoData {
         var best = -1.0d;
         var bestTile = -1;
         var bestOff = -1;
-        var size = kind == KIND_SOTA ? 10 : 6;
+        var size = kind == KIND_SOTA ? 8 : 6;
         for (var r = 0; r <= MAX_RING; r++) {
             var any = false;
             for (var dp = -r; dp <= r; dp++) {
@@ -240,9 +341,11 @@ module GeoData {
         var extra = "";
         var summitAlt = null;
         if (kind == KIND_SOTA) {
-            label = region(b[bestOff + 4]) + "-" + u16(b, bestOff + 6).format("%03d");
-            summitAlt = i16(b, bestOff + 8);
-            extra = summitAlt + "m " + b[bestOff + 5] + "pt";
+            var w2 = u16(b, bestOff + 4);
+            var w3 = u16(b, bestOff + 6);
+            label = region(w3 >> 10) + "-" + (w3 & 0x3FF).format("%03d");
+            summitAlt = w2 & 0xFFF;
+            extra = summitAlt + "m " + (w2 >> 12) + "pt";
         } else {
             label = "JP-" + u16(b, bestOff + 4).format("%04d");
         }
