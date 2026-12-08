@@ -36,6 +36,8 @@ class GridView extends WatchUi.View {
     }
 
     function onShow() as Void {
+        AltFix.start();
+        telOpen();
         // show the watch's last known position at once; a real fix replaces it
         onPosition(Position.getInfo());
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
@@ -45,7 +47,34 @@ class GridView extends WatchUi.View {
 
     function onTick() as Void {
         WatchUi.requestUpdate();
+        telTick();
     }
+
+    // Test builds (telemetry.jungle) log what the GPS and the sensors deliver (Telemetry.mc);
+    // normal builds do nothing.
+    (:notelemetry)
+    private function telOpen() as Void {}
+    (:notelemetry)
+    private function telTick() as Void {}
+    (:notelemetry)
+    private function telPos(info as Position.Info) as Void {}
+    // the summit calibration only on the summit (GPS and the listed point may each be 10 m off)
+    (:notelemetry)
+    private function calMax() as Double { return 100.0d; }
+    (:notelemetry)
+    private function telClose() as Void {}
+
+    (:telemetry)
+    private function telOpen() as Void { Telemetry.open(); }
+    (:telemetry)
+    private function telTick() as Void { Telemetry.tick(); }
+    (:telemetry)
+    private function telPos(info as Position.Info) as Void { Telemetry.pos(info); }
+    // test builds: from anywhere, to try it at home
+    (:telemetry)
+    private function calMax() as Double { return 1.0e9d; }
+    (:telemetry)
+    private function telClose() as Void { Telemetry.close(); }
 
     // Preview builds (preview.jungle) start with a fixed position (Imperial Palace, Tokyo: a plain
     // case, not near a municipality boundary) so the
@@ -63,10 +92,12 @@ class GridView extends WatchUi.View {
     function onHide() as Void {
         _tick.stop();
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
+        telClose();
     }
 
     function onPosition(info as Position.Info) as Void {
         _quality = info.accuracy;
+        telPos(info);
         var p = info.position;
         var fix = _quality >= Position.QUALITY_POOR;
         // a fix always wins; the last known position only until there is a fix
@@ -107,11 +138,12 @@ class GridView extends WatchUi.View {
         refresh(lat, lon);
         logVisits();
         if (_page == 3) { drawLog(dc); return; }
+        var baro = Env.altitude();
         var m = worstCase({
             :grid => Grid.locator(lat, lon, 3), :quality => _quality,
             :jcc => _muni[0], :name => _muni[1], :border => _border,
             :sota => _sota, :pota => _pota, :last => _last,
-            :alt => Env.altitude(), :hpa => Env.pressure(), :trend => Env.trend(),
+            :alt => AltFix.fix(baro), :hpa => Env.pressure(), :trend => Env.trend(),
             :alt2 => previewAlt2()
         });
         if (_page == 0) {
@@ -128,7 +160,7 @@ class GridView extends WatchUi.View {
         if (_last || _quality < Position.QUALITY_POOR) { return; }
         // near a municipality boundary the answer may flip; wait until clear of it
         if (!_border) { VisitLog.muni(_muni[0]); }
-        var az = Screen.azState(_sota, Env.altitude());
+        var az = Screen.azState(_sota, AltFix.fix(Env.altitude()));
         if (az != null && az[0] == true) { VisitLog.place(VisitLog.KIND_SOTA, (_sota as Array)[0] as String); }
         var p = _pota;
         if (p != null && (p[1] as Double) <= VisitLog.POTA_NEAR_M) { VisitLog.place(VisitLog.KIND_POTA, p[0] as String); }
@@ -179,6 +211,31 @@ class GridView extends WatchUi.View {
     }
 
     function onLogPage() as Boolean { return _page == 3; }
+
+    // --- altitude correction at a summit (AltFix.mc), from the SOTA page's menu ---
+    function onSotaPage() as Boolean { return _page == 1; }
+
+    // the nearest summit for the menu: [ref, height m, distance m, close enough], or null
+    function calSummit() as Array? {
+        var r = _sota;
+        if (r == null || r.size() < 7 || r[6] == null) { return null; }
+        var d = r[1] as Double;
+        return [r[0], r[6], d, d <= calMax()];
+    }
+
+    // the wearer is on the nearest summit: its height becomes the altitude now
+    function calSet() as Void {
+        var c = calSummit();
+        var baro = Env.altitude();
+        if (c == null || baro == null || c[3] != true) { return; }
+        AltFix.set(c[1] as Number, baro);
+        WatchUi.requestUpdate();
+    }
+
+    function calClear() as Void {
+        AltFix.clear();
+        WatchUi.requestUpdate();
+    }
 
     function clearLog() as Void {
         VisitLog.clear();

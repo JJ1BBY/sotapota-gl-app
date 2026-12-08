@@ -1,0 +1,3 @@
+# Telemetry test build (Telemetry.mc): the store build plus a log of what the GPS and sensors deliver.
+#   monkeyc -f "app/store.jungle;app/telemetry.jungle" -d instinct2x -o bin/GridApp.prg -y <key> -r
+base.excludeAnnotations = preview;designB;designC;worst;showsota;showpota;certQ;certLine;certAlt;send;showlog;notelemetry
