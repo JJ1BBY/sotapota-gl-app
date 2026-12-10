@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="791fd33a81f24b86868da3ddde9fec7e" version="1.0.4" type="watchface" name="@Strings.AppName" entry="GridFaceApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.4.0">
+    <iq:application id="791fd33a81f24b86868da3ddde9fec7e" version="1.0.5" type="watchface" name="@Strings.AppName" entry="GridFaceApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.4.0">
         <iq:products>
             <iq:product id="descentg1"/>
             <iq:product id="instinct2"/>
