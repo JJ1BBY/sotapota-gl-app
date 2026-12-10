@@ -66,7 +66,7 @@ class GridFaceView extends WatchUi.WatchFace {
         var d = loc.toDegrees();
         var lat = d[0].toDouble();
         var lon = d[1].toDouble();
-        if (lat == 0.0d && lon == 0.0d) { return null; }   // "no position" reported as 0,0
+        if (!Grid.valid(lat, lon)) { return null; }        // "no position" reported as 0,0 or 180,180
         return [lat, lon, q];
     }
 

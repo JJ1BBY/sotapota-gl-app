@@ -40,6 +40,15 @@ module Grid {
         return s;
     }
 
+    // false for what a watch reports when it has no position: both 0, or the largest value of its
+    // own units (179.99999992 or 180 degrees, seen on a real Instinct 2X as "RR99xx", 2026-12-10),
+    // or not a number
+    function valid(lat as Double, lon as Double) as Boolean {
+        if (lat != lat || lon != lon) { return false; }
+        if (lat == 0.0d && lon == 0.0d) { return false; }
+        return lat.abs() <= 90.0d && lon.abs() < 179.9999d;
+    }
+
     // "N35.68124" / "E139.76713"
     function latText(lat as Double) as String {
         return (lat < 0 ? "S" : "N") + lat.abs().format("%.5f");

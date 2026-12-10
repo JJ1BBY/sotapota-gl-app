@@ -30,3 +30,28 @@ function gridMatchesReference(logger as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// what a watch without a position reports must not be shown as a place
+(:test)
+function gridValidPosition(logger as Test.Logger) as Boolean {
+    var v = [
+        [35.681236d, 139.767125d, true],
+        [-33.856784d, 151.215297d, true],
+        [45.5d, -179.99d, true],
+        [0.0d, 139.0d, true],
+        [0.0d, 0.0d, false],
+        [180.0d, 180.0d, false],
+        [179.99999992d, 179.99999992d, false],
+        [90.0d, 179.99999992d, false],
+        [35.0d, 180.0d, false],
+        [-180.0d, -180.0d, false]
+    ];
+    var ok = true;
+    for (var i = 0; i < v.size(); i++) {
+        if (Grid.valid(v[i][0] as Double, v[i][1] as Double) != (v[i][2] as Boolean)) {
+            logger.error("case " + i);
+            ok = false;
+        }
+    }
+    return ok;
+}

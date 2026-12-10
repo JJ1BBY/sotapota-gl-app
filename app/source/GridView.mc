@@ -103,9 +103,14 @@ class GridView extends WatchUi.View {
         // a fix always wins; the last known position only until there is a fix
         if (p != null && (fix || (_quality == Position.QUALITY_LAST_KNOWN && (_lat == null || _last)))) {
             var d = p.toDegrees();
-            _lat = d[0].toDouble();
-            _lon = d[1].toDouble();
-            _last = !fix;
+            var lat = d[0].toDouble();
+            var lon = d[1].toDouble();
+            // a watch without a position hands out an impossible one: keep "GPS wait"
+            if (Grid.valid(lat, lon)) {
+                _lat = lat;
+                _lon = lon;
+                _last = !fix;
+            }
         }
         WatchUi.requestUpdate();
     }
