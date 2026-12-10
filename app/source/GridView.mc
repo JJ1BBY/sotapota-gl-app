@@ -42,6 +42,7 @@ class GridView extends WatchUi.View {
         onPosition(Position.getInfo());
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
         _tick.start(method(:onTick), TICK_MS, true);
+        if (_stage != 0) { _work.start(method(:onWork), WORK_MS, false); }   // go on where onHide stopped
         previewFix();
     }
 
@@ -91,6 +92,7 @@ class GridView extends WatchUi.View {
 
     function onHide() as Void {
         _tick.stop();
+        _work.stop();
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
         telClose();
     }
@@ -115,17 +117,71 @@ class GridView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    private function refresh(lat as Double, lon as Double) as Void {
+    // what is still to look up for (_clat, _clon): 0 nothing, 3 the municipality, 1 the SOTA summit,
+    // 2 the POTA park
+    private var _stage as Number = 0;
+
+    // runs the summit and the park lookups right after the municipality, each in its own call
+    private var _work as Timer.Timer = new Timer.Timer();
+    const WORK_MS = 50;
+
+    // Looks up the municipality at a new position and returns true when it did; the nearest summit
+    // and the nearest park follow in onWork, 50 ms apart. All three in one onUpdate, together with
+    // the pressure trend, took too long for the watch: "Watchdog Tripped Error - Code Executed Too
+    // Long" on a real Instinct 2X, 2026-12-09/10. Each call of the watch into the app does one of them.
+    private function refresh(lat as Double, lon as Double) as Boolean {
+        if (_stage != 0) { return false; }             // the lookups for the last position first
         if (_clat != null && GeoData.distance(lat, lon, _clat as Double, _clon as Double) < RECOMPUTE_M) {
-            return;
+            return false;
         }
+        var first = _clat == null;
         _clat = lat;
         _clon = lon;
-        var m = GeoData.muniAt(lat, lon);
+        if (first) {
+            // first lookup since the start: when we are still at the stored place, show it at once
+            // and do nothing else in this update, so the first screen is not held up; all three
+            // lookups then follow in onWork and replace it
+            var c = PlaceCache.load(lat, lon);
+            if (c != null) {
+                _sota = c[2] as Array?;
+                _pota = c[3] as Array?;
+                if (c[4] == true) {
+                    _muni = c[0] as Array<String>;
+                    _border = c[1] as Boolean;
+                    _stage = 3;
+                    _work.start(method(:onWork), WORK_MS, false);
+                    return true;
+                }
+                // some tens of metres away: the stored summit and park until the lookups replace them
+            }
+        }
+        lookupMuni();
+        _stage = 1;
+        _work.start(method(:onWork), WORK_MS, false);
+        return true;
+    }
+
+    private function lookupMuni() as Void {
+        var m = GeoData.muniAt(_clat as Double, _clon as Double);
         _muni = (m[0] as Number) >= 0 ? GeoData.muniText(m[0] as Number) : ["--", "no data"];
         _border = m[1] as Boolean;
-        _sota = GeoData.nearest(GeoData.KIND_SOTA, lat, lon);
-        _pota = GeoData.nearest(GeoData.KIND_POTA, lat, lon);
+    }
+
+    function onWork() as Void {
+        if (_stage == 3) {
+            lookupMuni();
+            _stage = 1;
+            _work.start(method(:onWork), WORK_MS, false);
+        } else if (_stage == 1) {
+            _sota = GeoData.nearest(GeoData.KIND_SOTA, _clat as Double, _clon as Double);
+            _stage = 2;
+            _work.start(method(:onWork), WORK_MS, false);
+        } else if (_stage == 2) {
+            _pota = GeoData.nearest(GeoData.KIND_POTA, _clat as Double, _clon as Double);
+            _stage = 0;
+            PlaceCache.save(_clat as Double, _clon as Double, _muni, _border, _sota, _pota);
+        }
+        WatchUi.requestUpdate();
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -140,15 +196,15 @@ class GridView extends WatchUi.View {
         }
         var lat = _lat as Double;
         var lon = _lon as Double;
-        refresh(lat, lon);
-        logVisits();
+        var busy = refresh(lat, lon);
+        if (_stage == 0) { logVisits(); }          // only with all three parts for this position
         if (_page == 3) { drawLog(dc); return; }
         var baro = Env.altitude();
         var m = worstCase({
             :grid => Grid.locator(lat, lon, 3), :quality => _quality,
             :jcc => _muni[0], :name => _muni[1], :border => _border,
             :sota => _sota, :pota => _pota, :last => _last,
-            :alt => AltFix.fix(baro), :hpa => Env.pressure(), :trend => Env.trend(),
+            :alt => AltFix.fix(baro), :hpa => Env.pressure(), :trend => Env.trend(!busy),
             :alt2 => previewAlt2()
         });
         if (_page == 0) {

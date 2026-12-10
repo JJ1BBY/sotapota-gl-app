@@ -40,12 +40,13 @@ class GridFaceView extends WatchUi.WatchFace {
         }
         var lat = fix[0] as Double;
         var lon = fix[1] as Double;
-        refresh(lat, lon);
+        var busy = refresh(lat, lon);
+        if (busy) { WatchUi.requestUpdate(); }     // the next part of the lookup (honoured while looked at)
         Screen.draw(dc, {
             :grid => Grid.locator(lat, lon, 3), :quality => fix[2],
             :jcc => _muni[0], :name => _muni[1], :border => _border,
             :sota => _sota, :pota => _pota, :last => (fix[2] as Number) < Position.QUALITY_POOR,
-            :alt => Env.altitude(), :hpa => Env.pressure(), :trend => Env.trend(),
+            :alt => Env.altitude(), :hpa => Env.pressure(), :trend => Env.trend(!busy),
             :alt2 => null
         });
     }
@@ -70,18 +71,65 @@ class GridFaceView extends WatchUi.WatchFace {
         return [lat, lon, q];
     }
 
-    private function refresh(lat as Double, lon as Double) as Void {
-        if (_clat != null && GeoData.distance(lat, lon, _clat as Double, _clon as Double) < RECOMPUTE_M) {
-            return;
+    // what is still to look up for (_clat, _clon): 0 nothing, 3 the municipality, 1 the SOTA summit,
+    // 2 the POTA park
+    private var _stage as Number = 0;
+
+    // Looks up the place at a new position, one part per call (municipality, then the nearest summit,
+    // then the nearest park), and returns true when it did one. All three in one onUpdate, together
+    // with the pressure trend, took too long for the watch: "Watchdog Tripped Error - Code Executed
+    // Too Long" on a real Instinct 2X, 2026-12-09/10. The summit and the park follow on the next
+    // updates (a watch face is updated every second while it is looked at, else every minute).
+    private function refresh(lat as Double, lon as Double) as Boolean {
+        if (_stage == 3) {
+            lookupMuni();
+            _stage = 1;
+            return true;
         }
+        if (_stage == 1) {
+            _sota = GeoData.nearest(GeoData.KIND_SOTA, _clat as Double, _clon as Double);
+            _stage = 2;
+            return true;
+        }
+        if (_stage == 2) {
+            _pota = GeoData.nearest(GeoData.KIND_POTA, _clat as Double, _clon as Double);
+            _stage = 0;
+            PlaceCache.save(_clat as Double, _clon as Double, _muni, _border, _sota, _pota);
+            return true;
+        }
+        if (_clat != null && GeoData.distance(lat, lon, _clat as Double, _clon as Double) < RECOMPUTE_M) {
+            return false;
+        }
+        var first = _clat == null;
         _clat = lat;
         _clon = lon;
-        var m = GeoData.muniAt(lat, lon);
+        if (first) {
+            // first lookup since the start: when we are still at the stored place, show it at once
+            // and do nothing else in this update, so the first screen is not held up; all three
+            // lookups then follow on the next updates and replace it
+            var c = PlaceCache.load(lat, lon);
+            if (c != null) {
+                _sota = c[2] as Array?;
+                _pota = c[3] as Array?;
+                if (c[4] == true) {
+                    _muni = c[0] as Array<String>;
+                    _border = c[1] as Boolean;
+                    _stage = 3;
+                    return true;
+                }
+                // some tens of metres away: the stored summit and park until the lookups replace them
+            }
+        }
+        lookupMuni();
+        _stage = 1;
+        return true;
+    }
+
+    private function lookupMuni() as Void {
+        var m = GeoData.muniAt(_clat as Double, _clon as Double);
         _muni = (m[0] as Number) >= 0 ? GeoData.muniText(m[0] as Number) : ["--", "no data"];
         GeoData.releaseMuni();
         _border = m[1] as Boolean;
-        _sota = GeoData.nearest(GeoData.KIND_SOTA, lat, lon);
-        _pota = GeoData.nearest(GeoData.KIND_POTA, lat, lon);
     }
 
     // Preview builds (preview.jungle) use a fixed position (Mt Takao summit: a plain case, not near a
